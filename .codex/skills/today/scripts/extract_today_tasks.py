@@ -12,7 +12,7 @@ import datetime as dt
 import json
 import re
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 WEEKDAY_ZH = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
 WEEKDAY_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -43,6 +43,10 @@ def dedupe_keep_order(items: List[str]) -> List[str]:
     return result
 
 
+def is_moved_task_line(line: str) -> bool:
+    return "转移至" in line or "~~" in line
+
+
 def find_unfinished_tasks(diary_dir: Path, exclude_filename: Optional[str]) -> List[str]:
     task_pattern = re.compile(r"^\s*-\s\[\s\]\s+(.*\S)\s*$")
     tasks: List[str] = []
@@ -55,10 +59,51 @@ def find_unfinished_tasks(diary_dir: Path, exclude_filename: Optional[str]) -> L
         text = note.read_text(encoding="utf-8", errors="ignore")
         for line in text.splitlines():
             match = task_pattern.match(line)
-            if not match:
+            if not match or is_moved_task_line(line):
                 continue
-            tasks.append(match.group(1).strip())
+            task_text = match.group(1).strip()
+            if task_text == "暂无历史未完成任务":
+                continue
+            tasks.append(task_text)
     return dedupe_keep_order(tasks)
+
+
+def mark_tasks_moved(
+    diary_dir: Path,
+    exclude_filename: Optional[str],
+    tasks_to_move: List[str],
+    target_date: dt.date,
+) -> Dict[str, int]:
+    if not tasks_to_move or not diary_dir.exists():
+        return {}
+
+    task_set = {task.strip() for task in tasks_to_move if task.strip()}
+    task_pattern = re.compile(r"^(\s*-\s\[\s\]\s+)(.*\S)\s*$")
+    moved_count: Dict[str, int] = {}
+
+    for note in sorted(diary_dir.glob("*.md")):
+        if exclude_filename and note.name == exclude_filename:
+            continue
+        text = note.read_text(encoding="utf-8", errors="ignore")
+        lines = text.splitlines()
+        changed = False
+
+        for idx, line in enumerate(lines):
+            match = task_pattern.match(line)
+            if not match or is_moved_task_line(line):
+                continue
+            task_text = match.group(2).strip()
+            if task_text not in task_set:
+                continue
+            prefix = match.group(1)
+            lines[idx] = f"{prefix}~~{task_text}~~（转移至 {target_date:%Y-%m-%d}）"
+            moved_count[note.name] = moved_count.get(note.name, 0) + 1
+            changed = True
+
+        if changed:
+            note.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    return moved_count
 
 
 def parse_week1_start(text: str) -> dt.date:
@@ -202,6 +247,12 @@ def main() -> None:
     overview_path = Path(args.overview)
 
     unfinished_tasks = find_unfinished_tasks(diary_dir, exclude_filename=target_filename)
+    mark_tasks_moved(
+        diary_dir,
+        exclude_filename=target_filename,
+        tasks_to_move=unfinished_tasks,
+        target_date=target_date,
+    )
     if overview_path.exists():
         overview_text = overview_path.read_text(encoding="utf-8", errors="ignore")
         today_tasks, week_index, weekday_zh = extract_today_overview_tasks(overview_text, target_date)
