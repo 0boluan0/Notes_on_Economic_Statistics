@@ -1,30 +1,15 @@
 const { ItemView, Modal, Notice, Plugin, TFile, normalizePath } = require("obsidian");
 
 const PLUGIN_ID = "learning-progress-dashboard";
+const TASKS_PLUGIN_ID = "obsidian-tasks-plugin";
 const VIEW_TYPE = "learning-progress-dashboard-view";
 
 const OVERVIEW_PATH = "99_学习情况记录/Overview & Study Record.md";
 const WORKBENCH_PATH = "99_学习情况记录/workbench.md";
-const DEADLINES_PATH = "99_学习情况记录/deadlines.md";
+const PLAN_FOLDER = "99_学习情况记录/学习计划";
 const DAILY_FOLDER = "99_学习情况记录";
 const DAILY_TEMPLATE = "00_inbox/日记模版.md";
-const WEEKLY_REVIEW_FOLDER = "99_学习情况记录/week-review";
-const COURSE_ROOTS = {
-  "01_Math": "Math",
-  "02_Economy": "Economy",
-  "03_Computer_Science": "Computer Science",
-};
-const ROOT_ORDER = ["Math", "Economy", "Computer Science"];
-const STATES = ["raw", "active", "learned", "organized", "mapped"];
-const STATE_META = {
-  raw: { depth: 0, label: "未开始" },
-  active: { depth: 0.5, label: "进行中" },
-  learned: { depth: 1, label: "已学完" },
-  organized: { depth: 2, label: "已整理" },
-  mapped: { depth: 3, label: "已成图" },
-};
-const LESSON_RE = /^(\d{1,2})[_-](.+)$/;
-const EXCLUDE_KEYWORDS = ["作业", "考试", "划重点", "补充", "course map", "exam", "review", "roadmap", "index", "main", "零散"];
+const CANONICAL_TASK_TAG = "#student-os/task";
 
 function pad(value) {
   return String(value).padStart(2, "0");
@@ -41,31 +26,6 @@ function formatTime(date = new Date()) {
 function todayNotePath(date = new Date()) {
   const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   return `${DAILY_FOLDER}/${formatDate(date)}——${weekdays[date.getDay()]}.md`;
-}
-
-function normalizeState(value) {
-  return STATES.includes(value) ? value : "raw";
-}
-
-function stateDepth(value) {
-  return STATE_META[normalizeState(value)].depth;
-}
-
-function hashText(value) {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash << 5) - hash + value.charCodeAt(index);
-    hash |= 0;
-  }
-  return Math.abs(hash).toString(36);
-}
-
-function cleanTaskText(line) {
-  return line.replace(/^\s*-\s+\[[ xX]\]\s+/, "").trim();
-}
-
-function taskIndent(line) {
-  return (line.match(/^\s*/) || [""])[0].length;
 }
 
 function headingLevel(line) {
@@ -101,93 +61,285 @@ function insertIntoSection(text, heading, entry) {
   return lines.join("\n");
 }
 
-function wikilinkTarget(raw) {
-  const match = String(raw || "").match(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/);
-  return match ? match[1].trim() : String(raw || "").trim();
+function stripQuotes(value) {
+  const trimmed = String(value || "").trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
 }
 
-function lessonFileTitle(file) {
-  const match = file.basename.match(LESSON_RE);
-  if (!match) return file.basename;
-  return match[2].replace(/[_-]+/g, " ").trim();
+function parseFrontmatter(text) {
+  const lines = String(text || "").split("\n");
+  if (lines[0]?.trim() !== "---") return {};
+  const data = {};
+  for (let index = 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (line.trim() === "---") break;
+    const match = line.match(/^([A-Za-z0-9_-]+):\s*(.*?)\s*$/);
+    if (match) data[match[1]] = stripQuotes(match[2]);
+  }
+  return data;
 }
 
-function isLessonFile(file) {
-  const basename = file.basename.toLowerCase();
-  if (!LESSON_RE.test(file.basename)) return false;
-  if (file.path.split("/").length === 3) return true;
-  return !EXCLUDE_KEYWORDS.some((keyword) => basename.includes(keyword.toLowerCase()));
+function hasCanonicalTaskTag(text) {
+  return new RegExp(`(?:^|\\s)${CANONICAL_TASK_TAG.replace("/", "\\/")}(?=\\s|$)`).test(text);
 }
 
-function isCourseFile(file) {
-  if (!(file instanceof TFile) || file.extension !== "md") return false;
-  const root = file.path.split("/")[0];
-  return Boolean(COURSE_ROOTS[root]);
+function parseTaskLine(line, path = "", lineNumber = 0) {
+  const match = String(line || "").match(/^(\s*)[-*+]\s+\[([^\]])\]\s+(.+?)\s*$/);
+  if (!match) return null;
+  const doneDate = match[3].match(/✅\s*(\d{4}-\d{2}-\d{2})/)?.[1] || "";
+  const scheduledDate = match[3].match(/⏳\s*(\d{4}-\d{2}-\d{2})/)?.[1] || "";
+  return {
+    path,
+    line: lineNumber,
+    raw: line,
+    indent: match[1],
+    status: match[2],
+    body: match[3],
+    text: cleanTaskText(match[3]),
+    doneDate,
+    scheduledDate,
+    isDone: /[xX]/.test(match[2]),
+    isCancelled: match[2] === "-",
+  };
 }
 
-function isWorkflowFile(file) {
-  if (!(file instanceof TFile) || file.extension !== "md") return false;
-  if ([OVERVIEW_PATH, WORKBENCH_PATH, DEADLINES_PATH].includes(file.path)) return true;
-  if (file.path.startsWith(`${DAILY_FOLDER}/`) && /^\d{4}-\d{2}-\d{2}——[A-Za-z]{3}\.md$/.test(file.name)) return true;
-  if (file.path.startsWith(`${WEEKLY_REVIEW_FOLDER}/`)) return true;
-  return isCourseFile(file);
+function cleanTaskText(value) {
+  return String(value || "")
+    .replace(new RegExp(`(?:^|\\s)${CANONICAL_TASK_TAG.replace("/", "\\/")}(?=\\s|$)`, "g"), " ")
+    .replace(/\[\[([^\]|#]+)(?:#[^\]|]+)?\|([^\]]+)\]\]/g, "$2")
+    .replace(/\[\[([^\]|#]+)(?:#[^\]]+)?\]\]/g, (_match, target) => target.split("/").pop())
+    .replace(/\s+(?:✅|⏳|📅|🛫|➕)\s*\d{4}-\d{2}-\d{2}/g, "")
+    .replace(/\s+🆔\s*\S+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeStatus(value) {
+  const status = String(value || "").toLowerCase();
+  if (status === "completed" || status.includes("已完成")) return "completed";
+  if (status === "paused" || status.includes("暂停")) return "paused";
+  if (
+    status === "queued" ||
+    status.includes("确定待学") ||
+    status.includes("尚未开始") ||
+    status.includes("待规划")
+  ) {
+    return "queued";
+  }
+  return "active";
+}
+
+function parsePlanText(text, path) {
+  const frontmatter = parseFrontmatter(text);
+  if (frontmatter.student_os !== "learning-plan") return null;
+  const lines = String(text || "").split("\n");
+  const tasks = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!hasCanonicalTaskTag(lines[index])) continue;
+    const task = parseTaskLine(lines[index], path, index);
+    if (task && !task.isCancelled) tasks.push(task);
+  }
+  const completed = tasks.filter((task) => task.isDone).length;
+  const next = tasks.find((task) => !task.isDone) || null;
+  let status = normalizeStatus(frontmatter.status);
+  if (tasks.length > 0 && completed === tasks.length) status = "completed";
+  return {
+    title: frontmatter.title || path.split("/").pop().replace(/\.md$/, ""),
+    path,
+    track: frontmatter.track || "self-directed",
+    kind: frontmatter.kind || "finite-course",
+    status,
+    tasks,
+    completed,
+    total: tasks.length,
+    next,
+  };
+}
+
+function parseOverviewTracks(text) {
+  const lines = String(text || "").split("\n");
+  const tracks = [];
+  let section = "";
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(/^(#{2,6})\s+(.+?)\s*$/);
+    if (!match) continue;
+    const level = match[1].length;
+    const title = match[2].trim();
+    if (level === 2) {
+      section = title;
+      continue;
+    }
+    let end = lines.length;
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const nextLevel = headingLevel(lines[cursor]);
+      if (nextLevel) {
+        end = cursor;
+        break;
+      }
+    }
+    const block = lines.slice(index + 1, end);
+    const status = block.find((line) => /^-\s*状态：/.test(line.trim()))?.replace(/^\s*-\s*状态：\s*/, "");
+    if (!status) continue;
+    const type = block.find((line) => /^-\s*类型：/.test(line.trim()))?.replace(/^\s*-\s*类型：\s*/, "") || "";
+    const planTargets = block
+      .filter((line) => /^-\s*(?:真实计划|计划)：/.test(line.trim()))
+      .flatMap((line) =>
+        [...line.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g)].map((link) =>
+          link[1].trim()
+        )
+      );
+    tracks.push({
+      title,
+      section,
+      status: normalizeStatus(status),
+      statusLabel: status,
+      type,
+      planTarget: planTargets[0] || "",
+      planTargets,
+      track: section.includes("学校") ? "school" : "self-directed",
+    });
+  }
+  return tracks;
+}
+
+function parseCompletedRecords(text, path = WORKBENCH_PATH) {
+  const lines = String(text || "").split("\n");
+  const section = findSection(lines, "## 计划外记录");
+  if (!section) return [];
+  const tasks = [];
+  for (let index = section.contentStart; index < section.end; index += 1) {
+    if (!hasCanonicalTaskTag(lines[index])) continue;
+    const task = parseTaskLine(lines[index], path, index);
+    if (task?.isDone && !task.isCancelled) {
+      tasks.push({ ...task, source: "计划外记录", track: "unplanned" });
+    }
+  }
+  return tasks;
+}
+
+function isOngoingKind(kind) {
+  const normalized = String(kind || "").toLowerCase();
+  return (
+    normalized.includes("ongoing") ||
+    normalized.includes("continuous") ||
+    normalized.includes("capability") ||
+    normalized.includes("practice")
+  );
+}
+
+function trackLabel(track) {
+  if (track === "school") return "学校责任";
+  if (track === "unplanned") return "计划外完成";
+  return "自主成长";
+}
+
+function locateTaskLine(lines, expectedLine, expectedRaw) {
+  if (lines[expectedLine] === expectedRaw) return { index: expectedLine, reason: "exact" };
+  const matches = [];
+  lines.forEach((line, index) => {
+    if (line === expectedRaw) matches.push(index);
+  });
+  if (matches.length === 1) return { index: matches[0], reason: "moved" };
+  return { index: -1, reason: matches.length > 1 ? "ambiguous" : "missing" };
+}
+
+function recentCutoff(days = 28, today = new Date()) {
+  const cutoff = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  cutoff.setDate(cutoff.getDate() - days + 1);
+  return cutoff;
+}
+
+function isRecentDate(value, cutoff = recentCutoff()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+  return new Date(`${value}T00:00:00`) >= cutoff;
 }
 
 class RecordProgressModal extends Modal {
-  constructor(app, tasks, onSubmit) {
+  constructor(app, tasks, onComplete, onSaveInput, onRecordCompleted) {
     super(app);
     this.tasks = tasks;
-    this.onSubmit = onSubmit;
+    this.onComplete = onComplete;
+    this.onSaveInput = onSaveInput;
+    this.onRecordCompleted = onRecordCompleted;
   }
 
   onOpen() {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("lpd-modal");
-    contentEl.createEl("h2", { text: "记录今日推进" });
+    contentEl.createEl("h2", { text: "快速记录" });
 
-    const form = contentEl.createEl("form", { cls: "lpd-modal-form" });
-    const taskField = form.createEl("label", { cls: "lpd-field" });
-    taskField.createSpan({ text: "任务" });
+    const completeForm = contentEl.createEl("form", { cls: "lpd-modal-form" });
+    const taskField = completeForm.createEl("label", { cls: "lpd-field" });
+    taskField.createSpan({ text: "完成一个当前任务" });
     const select = taskField.createEl("select");
     this.tasks.forEach((task) => {
       select.createEl("option", {
-        text: task.project ? `${task.project}｜${task.text}` : task.text,
+        text: task.source ? `${task.source}｜${task.text}` : task.text,
         attr: { value: task.id },
       });
     });
-    select.createEl("option", { text: "计划外完成（不绑定任务）", attr: { value: "unplanned" } });
+    if (this.tasks.length === 0) {
+      select.createEl("option", { text: "当前没有可完成任务", attr: { value: "" } });
+      select.disabled = true;
+    }
 
-    const noteField = form.createEl("label", { cls: "lpd-field" });
-    noteField.createSpan({ text: "记录" });
-    const noteInput = noteField.createEl("textarea", {
-      attr: { placeholder: "写一句推进或完成说明；只勾完成可留空" },
+    const noteField = completeForm.createEl("label", { cls: "lpd-field" });
+    noteField.createSpan({ text: "完成说明（可选）" });
+    const noteInput = noteField.createEl("input", { attr: { type: "text", placeholder: "一句话即可" } });
+    const completeButton = completeForm.createEl("button", {
+      cls: "lpd-primary",
+      text: "标记完成",
+      attr: { type: "submit" },
+    });
+    completeButton.disabled = this.tasks.length === 0;
+    completeForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const task = this.tasks.find((item) => item.id === select.value);
+      if (!task) return;
+      const completed = await this.onComplete(task, noteInput.value.trim());
+      if (completed) this.close();
     });
 
-    const doneLabel = form.createEl("label", { cls: "lpd-field" });
-    const done = doneLabel.createEl("input", { attr: { type: "checkbox" } });
-    doneLabel.appendText(" 标记为完成");
-
-    const actions = form.createDiv({ cls: "lpd-detail-actions" });
-    const cancel = actions.createEl("button", {
+    contentEl.createDiv({ cls: "lpd-modal-divider" });
+    const captureForm = contentEl.createDiv({ cls: "lpd-modal-form" });
+    const captureField = captureForm.createEl("label", { cls: "lpd-field" });
+    captureField.createSpan({ text: "输入一件事" });
+    const captureInput = captureField.createEl("textarea", {
+      attr: { placeholder: "还没想清楚就存到输入箱；刚做完的事直接记为完成" },
+    });
+    const captureActions = captureForm.createDiv({ cls: "lpd-capture-actions" });
+    const saveInputButton = captureActions.createEl("button", {
       cls: "lpd-ghost",
-      text: "Cancel",
+      text: "保存到输入箱",
       attr: { type: "button" },
     });
-    cancel.addEventListener("click", () => this.close());
-    actions.createEl("button", { cls: "lpd-primary", text: "Write", attr: { type: "submit" } });
-
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      await this.onSubmit({
-        taskId: select.value,
-        note: noteInput.value.trim(),
-        done: done.checked,
-      });
-      this.close();
+    const recordCompletedButton = captureActions.createEl("button", {
+      cls: "lpd-primary",
+      text: "记录为刚完成",
+      attr: { type: "button" },
+    });
+    saveInputButton.addEventListener("click", async () => {
+      const captured = await this.onSaveInput(captureInput.value);
+      if (captured) this.close();
+    });
+    recordCompletedButton.addEventListener("click", async () => {
+      const captured = await this.onRecordCompleted(captureInput.value);
+      if (captured) this.close();
     });
 
-    window.setTimeout(() => noteInput.focus(), 0);
+    window.setTimeout(() => (this.tasks.length > 0 ? select : captureInput).focus(), 0);
+  }
+
+  onClose() {
+    this.contentEl.empty();
   }
 }
 
@@ -202,18 +354,7 @@ class WorkflowStore {
 
   async readPath(path) {
     const file = this.getFile(path);
-    if (!file) return "";
-    return this.app.vault.cachedRead(file);
-  }
-
-  async writePath(path, text) {
-    const file = this.getFile(path);
-    if (file) {
-      await this.app.vault.modify(file, text);
-      return file;
-    }
-    await this.ensureFolder(path);
-    return this.app.vault.create(normalizePath(path), text);
+    return file ? this.app.vault.cachedRead(file) : "";
   }
 
   async ensureFolder(path) {
@@ -221,9 +362,7 @@ class WorkflowStore {
     let current = "";
     for (let index = 0; index < parts.length - 1; index += 1) {
       current = current ? `${current}/${parts[index]}` : parts[index];
-      if (!this.app.vault.getAbstractFileByPath(current)) {
-        await this.app.vault.createFolder(current);
-      }
+      if (!this.app.vault.getAbstractFileByPath(current)) await this.app.vault.createFolder(current);
     }
   }
 
@@ -231,287 +370,201 @@ class WorkflowStore {
     const path = todayNotePath();
     const existing = this.getFile(path);
     if (existing) return existing;
-    const template = (await this.readPath(DAILY_TEMPLATE)) || [
-      "# 今日",
-      "",
-      "## 即将到期",
-      "",
-      "## 历史未完成任务",
-      "",
-      "## 工作台",
-      "![[workbench#当前项目]]",
-      "",
-      "## 今日完成",
-      "",
-      "## 计划外完成",
-      "",
-      "## 收尾复盘",
-      "- 未完成：",
-      "- 转移：",
-      "- 需要同步回 Overview/Workbench/Deadline/项目文件：",
-      "",
-    ].join("\n");
+    const template = (await this.readPath(DAILY_TEMPLATE)) || "# 今日\n";
     await this.ensureFolder(path);
     return this.app.vault.create(path, template.endsWith("\n") ? template : `${template}\n`);
   }
 
-  parseWorkbench(text) {
-    const lines = text.split("\n");
-    const current = findSection(lines, "## 当前项目");
-    const done = findSection(lines, "## 今日完成");
-    const tasks = [];
-    const completed = [];
-
-    if (current) {
-      let project = "";
-      for (let index = current.contentStart; index < current.end; index += 1) {
-        const line = lines[index];
-        const heading = line.match(/^###\s+(.+?)\s*$/);
-        if (heading) {
-          project = heading[1].trim();
-          continue;
-        }
-        if (!/^\s*-\s+\[\s\]\s+/.test(line) || taskIndent(line) !== 0) continue;
-
-        const start = index;
-        let end = index + 1;
-        while (end < current.end) {
-          const next = lines[end];
-          if (/^###\s+/.test(next)) break;
-          if (/^\s*-\s+\[[ xX]\]\s+/.test(next) && taskIndent(next) === 0) break;
-          end += 1;
-        }
-
-        const block = lines.slice(start, end);
-        const metadata = {};
-        for (const item of block.slice(1)) {
-          const meta = item.trim().match(/^-\s*([A-Za-z_]+)::\s*(.+?)\s*$/);
-          if (meta) metadata[meta[1]] = meta[2];
-        }
-        const textValue = cleanTaskText(line);
-        tasks.push({
-          id: hashText(`${project}|${textValue}|${metadata.lesson || ""}|${start}`),
-          project,
-          text: textValue,
-          metadata,
-          start,
-          end,
-          block,
-        });
-        index = end - 1;
-      }
-    }
-
-    if (done) {
-      for (let index = done.contentStart; index < done.end; index += 1) {
-        const line = lines[index].trim();
-        if (/^-\s+\[x\]\s+/.test(line)) completed.push(line);
-      }
-    }
-
-    return { lines, tasks, completed };
+  resolveOverviewLink(target) {
+    if (!target) return null;
+    const cached = this.app.metadataCache.getFirstLinkpathDest(target, OVERVIEW_PATH);
+    if (cached) return cached;
+    const suffix = target.endsWith(".md") ? target : `${target}.md`;
+    return this.getFile(suffix) || this.getFile(`${DAILY_FOLDER}/${suffix}`);
   }
 
-  pruneWorkbenchDoneText(text, today = formatDate()) {
-    const lines = text.split("\n");
-    const done = findSection(lines, "## 今日完成");
-    if (!done) return ensureSection(text, "## 今日完成");
-
-    const keep = [];
-    for (let index = done.contentStart; index < done.end; index += 1) {
-      const line = lines[index];
-      if (/^\s*-\s+\[x\]\s+\d{4}-\d{2}-\d{2}/.test(line) && !line.includes(today)) {
-        while (index + 1 < done.end && /^\s+-\s+/.test(lines[index + 1])) index += 1;
-        continue;
-      }
-      keep.push(line);
-    }
-    return [...lines.slice(0, done.contentStart), ...keep, ...lines.slice(done.end)].join("\n");
-  }
-
-  async pruneWorkbenchDone() {
-    const text = await this.readPath(WORKBENCH_PATH);
-    if (!text) return;
-    const pruned = this.pruneWorkbenchDoneText(text);
-    if (pruned !== text) await this.writePath(WORKBENCH_PATH, pruned);
-  }
-
-  async appendDaily(section, entry) {
-    const file = await this.ensureTodayNote();
-    const text = await this.app.vault.read(file);
-    await this.app.vault.modify(file, insertIntoSection(text, section, entry));
-  }
-
-  async recordUnplanned(note) {
-    if (!note) {
-      new Notice("未输入内容，已取消");
-      return;
-    }
-    await this.appendDaily("## 计划外完成", `- ${formatTime()}｜${note}`);
-  }
-
-  async recordTaskProgress(taskId, note) {
-    if (!note) {
-      new Notice("未输入内容，已取消");
-      return;
-    }
-    const text = await this.readPath(WORKBENCH_PATH);
-    const parsed = this.parseWorkbench(text);
-    const task = parsed.tasks.find((item) => item.id === taskId);
-    if (!task) {
-      new Notice("任务不存在，可能已经被同步");
-      return;
-    }
-    const lines = parsed.lines;
-    lines.splice(task.end, 0, `  - ${formatTime()}｜${note}`);
-    await this.writePath(WORKBENCH_PATH, lines.join("\n"));
-  }
-
-  async completeTask(taskId, note = "") {
-    const raw = await this.readPath(WORKBENCH_PATH);
-    const pruned = this.pruneWorkbenchDoneText(raw);
-    const parsed = this.parseWorkbench(pruned);
-    const task = parsed.tasks.find((item) => item.id === taskId);
-    if (!task) {
-      new Notice("任务不存在，可能已经完成");
-      return;
-    }
-
-    const lines = parsed.lines;
-    const doneLine = `- [x] ${formatDate()} ${formatTime()}｜${task.project ? `${task.project}｜` : ""}${task.text}`;
-    const doneBlock = [doneLine];
-    task.block
-      .slice(1)
-      .filter((line) => !/^\s*-\s*(lesson|done_state)::/.test(line.trim()))
-      .forEach((line) => doneBlock.push(line));
-    if (note) doneBlock.push(`  - note:: ${note}`);
-    if (task.metadata.lesson) doneBlock.push(`  - lesson:: ${task.metadata.lesson}`);
-    if (task.metadata.done_state) doneBlock.push(`  - done_state:: ${task.metadata.done_state}`);
-
-    lines.splice(task.start, task.end - task.start);
-    let nextText = lines.join("\n");
-    nextText = insertIntoSection(nextText, "## 今日完成", doneBlock.join("\n"));
-    await this.writePath(WORKBENCH_PATH, nextText);
-
-    await this.appendDaily(
-      "## 今日完成",
-      `- ${formatTime()}｜${task.project ? `${task.project}｜` : ""}${task.text}${note ? `｜${note}` : ""}`
+  async readPlans(overviewTracks = []) {
+    const fileByPath = new Map(
+      this.app.vault
+        .getMarkdownFiles()
+        .filter((file) => file.path.startsWith(`${PLAN_FOLDER}/`))
+        .map((file) => [file.path, file])
     );
-
-    if (task.metadata.lesson && task.metadata.done_state) {
-      await this.updateLessonState(task.metadata.lesson, task.metadata.done_state);
+    for (const entry of overviewTracks) {
+      for (const target of entry.planTargets || []) {
+        const file = this.resolveOverviewLink(target);
+        if (file?.extension === "md") fileByPath.set(file.path, file);
+      }
     }
-  }
-
-  async updateLessonState(rawLesson, rawState) {
-    const state = normalizeState(rawState);
-    const target = wikilinkTarget(rawLesson);
-    let file = this.app.metadataCache.getFirstLinkpathDest(target, "");
-    if (!file && target.endsWith(".md")) file = this.getFile(target);
-    if (!file && !target.endsWith(".md")) file = this.getFile(`${target}.md`);
-    if (!file) {
-      new Notice(`未找到课节笔记：${target}`);
-      return;
+    const plans = [];
+    for (const file of fileByPath.values()) {
+      const plan = parsePlanText(await this.app.vault.cachedRead(file), file.path);
+      if (plan) plans.push(plan);
     }
-
-    await this.app.fileManager.processFrontMatter(file, (frontmatter) => {
-      frontmatter.learning_state = state;
-      frontmatter.learning_updated = formatDate();
-    });
-  }
-
-  parseDeadlines(text) {
-    const today = new Date(`${formatDate()}T00:00:00`);
-    return text
-      .split("\n")
-      .map((line) => line.match(/^\s*-\s+\[\s\]\s+(\d{4}-\d{2}-\d{2})\s*[｜|]\s*(.+?)\s*$/))
-      .filter(Boolean)
-      .map((match) => {
-        const due = new Date(`${match[1]}T00:00:00`);
-        const days = Math.round((due - today) / 86400000);
-        return { due: match[1], body: match[2], days };
-      })
-      .filter((item) => item.days >= 0)
-      .sort((a, b) => a.days - b.days);
-  }
-
-  parseDailySection(text, heading) {
-    const lines = text.split("\n");
-    const section = findSection(lines, heading);
-    if (!section) return [];
-    return lines.slice(section.contentStart, section.end).filter((line) => line.trim());
-  }
-
-  latestWeeklyReviews() {
-    return this.app.vault
-      .getMarkdownFiles()
-      .filter((file) => file.path.startsWith(`${WEEKLY_REVIEW_FOLDER}/`))
-      .sort((a, b) => b.basename.localeCompare(a.basename))
-      .slice(0, 4);
-  }
-
-  scanCourses() {
-    const courses = new Map();
-    for (const file of this.app.vault.getMarkdownFiles()) {
-      if (!isCourseFile(file) || !isLessonFile(file)) continue;
-      const parts = file.path.split("/");
-      if (parts.length < 3) continue;
-      const root = COURSE_ROOTS[parts[0]];
-      const title = parts[1];
-      const path = `${parts[0]}/${parts[1]}`;
-      const course =
-        courses.get(path) ||
-        {
-          title,
-          root,
-          path,
-          lessons: [],
-        };
-      const cache = this.app.metadataCache.getFileCache(file) || {};
-      const frontmatter = cache.frontmatter || {};
-      const labelMatch = file.basename.match(LESSON_RE);
-      course.lessons.push({
-        label: labelMatch ? labelMatch[1].padStart(2, "0") : "?",
-        title: lessonFileTitle(file),
-        path: file.path,
-        state: normalizeState(frontmatter.learning_state),
-      });
-      courses.set(path, course);
-    }
-
-    return [...courses.values()]
-      .sort((a, b) => {
-        const rootDiff = ROOT_ORDER.indexOf(a.root) - ROOT_ORDER.indexOf(b.root);
-        if (rootDiff) return rootDiff;
-        return a.title.localeCompare(b.title);
-      })
-      .map((course) => ({
-        ...course,
-        lessons: course.lessons.sort((a, b) => Number(a.label) - Number(b.label) || a.title.localeCompare(b.title)),
-      }));
+    return plans;
   }
 
   async readDashboardData() {
-    await this.pruneWorkbenchDone();
-    const [overview, workbench, deadlines, todayText] = await Promise.all([
+    const [overviewText, workbenchText] = await Promise.all([
       this.readPath(OVERVIEW_PATH),
       this.readPath(WORKBENCH_PATH),
-      this.readPath(DEADLINES_PATH),
-      this.readPath(todayNotePath()),
     ]);
-    const parsedWorkbench = this.parseWorkbench(workbench);
+    const overviewTracks = parseOverviewTracks(overviewText);
+    const plans = await this.readPlans(overviewTracks);
+    const planByPath = new Map(plans.map((plan) => [plan.path, plan]));
+    const usedPlans = new Set();
+    const tracks = overviewTracks.flatMap((entry) => {
+      const linkedPlans = [...new Set(entry.planTargets || [])]
+        .map((target) => this.resolveOverviewLink(target))
+        .map((file) => (file ? planByPath.get(file.path) : null))
+        .filter(Boolean);
+      if (linkedPlans.length === 0) {
+        return [{ ...entry, path: OVERVIEW_PATH, tasks: [], completed: 0, total: 0, next: null }];
+      }
+      return linkedPlans.map((plan) => {
+        usedPlans.add(plan.path);
+        return {
+          ...entry,
+          ...plan,
+          track: entry.track || plan.track,
+          type: entry.type,
+          status: plan.status,
+        };
+      });
+    });
+    plans.forEach((plan) => {
+      if (!usedPlans.has(plan.path)) {
+        tracks.push({
+          ...plan,
+          type: "",
+          section: plan.track === "school" ? "学校责任" : "自主成长",
+        });
+      }
+    });
+
+    const recent = [
+      ...tracks.flatMap((track) =>
+        (track.tasks || [])
+          .filter((task) => task.isDone && isRecentDate(task.doneDate))
+          .map((task) => ({ ...task, source: track.title, track: track.track }))
+      ),
+      ...parseCompletedRecords(workbenchText).filter((task) => isRecentDate(task.doneDate)),
+    ].sort((a, b) => b.doneDate.localeCompare(a.doneDate));
     return {
-      overview,
-      workbench: parsedWorkbench,
-      deadlines: this.parseDeadlines(deadlines),
-      today: {
-        path: todayNotePath(),
-        completed: this.parseDailySection(todayText, "## 今日完成"),
-        unplanned: this.parseDailySection(todayText, "## 计划外完成"),
-      },
-      weeklyReviews: this.latestWeeklyReviews(),
-      courses: this.scanCourses(),
+      tracks,
+      recent,
+      active: tracks.filter((track) => track.status === "active"),
+      queued: tracks.filter((track) => ["queued", "paused"].includes(track.status)),
+      completed: tracks.filter((track) => track.status === "completed"),
     };
+  }
+
+  async taskChoices() {
+    const data = await this.readDashboardData();
+    const choices = [];
+    const today = formatDate();
+    for (const track of data.tracks) {
+      const open = (track.tasks || []).filter((task) => !task.isDone && !task.isCancelled);
+      const selected = new Set();
+      open.filter((task) => task.scheduledDate === today).forEach((task) => selected.add(task));
+      open.slice(0, track.status === "active" ? 2 : 1).forEach((task) => selected.add(task));
+      selected.forEach((task) => {
+        choices.push({
+          ...task,
+          source: track.title,
+          rank: task.scheduledDate === today ? 0 : track.status === "active" ? 2 : 3,
+        });
+      });
+    }
+    const unique = new Map();
+    choices.forEach((task) => unique.set(`${task.path}:${task.line}`, task));
+    return [...unique.values()]
+      .sort((a, b) => a.rank - b.rank || a.path.localeCompare(b.path) || a.line - b.line)
+      .map((task) => ({ ...task, id: `${task.path}:${task.line}:${task.raw}` }));
+  }
+
+  tasksApi() {
+    const plugin =
+      this.app.plugins.getPlugin?.(TASKS_PLUGIN_ID) || this.app.plugins.plugins?.[TASKS_PLUGIN_ID];
+    return plugin?.apiV1 || null;
+  }
+
+  async completeCanonicalTask(task, note = "") {
+    const file = this.getFile(task.path);
+    if (!file) {
+      new Notice("任务源文件不存在，未作修改");
+      return false;
+    }
+    const api = this.tasksApi();
+    if (!api?.executeToggleTaskDoneCommand) {
+      new Notice("Tasks 插件尚未就绪，未作修改");
+      return false;
+    }
+    let outcome = "missing";
+    await this.app.vault.process(file, (current) => {
+      const lines = current.split("\n");
+      const located = locateTaskLine(lines, task.line, task.raw);
+      if (located.index < 0) {
+        outcome = located.reason;
+        return current;
+      }
+      const currentTask = parseTaskLine(lines[located.index], task.path, located.index);
+      if (!currentTask || currentTask.isDone || currentTask.isCancelled) {
+        outcome = "stale";
+        return current;
+      }
+      const toggled = api.executeToggleTaskDoneCommand(lines[located.index], task.path);
+      const replacement = String(toggled).split("\n");
+      if (note) replacement.splice(1, 0, `${currentTask.indent}  - ${formatTime()}｜${note}`);
+      lines.splice(located.index, 1, ...replacement);
+      outcome = "completed";
+      return lines.join("\n");
+    });
+    if (outcome !== "completed") {
+      const reason = outcome === "ambiguous" ? "任务出现重复，无法安全定位" : "任务已变化或已完成";
+      new Notice(`${reason}，请重新打开面板`);
+      return false;
+    }
+    new Notice("已完成；原任务与完成日期已同步");
+    return true;
+  }
+
+  normalizeInput(text) {
+    return String(text || "").replace(/\s+/g, " ").trim();
+  }
+
+  async saveInput(text) {
+    const input = this.normalizeInput(text);
+    if (!input) {
+      new Notice("没有输入内容");
+      return false;
+    }
+    const file = this.getFile(WORKBENCH_PATH);
+    if (!file) {
+      new Notice("未找到 Workbench，输入未保存");
+      return false;
+    }
+    const entry = `- ${formatDate()} ${formatTime()}｜${input}`;
+    await this.app.vault.process(file, (current) => insertIntoSection(current, "## 输入箱", entry));
+    new Notice("已保存到 Workbench → 输入箱");
+    return true;
+  }
+
+  async recordCompleted(text) {
+    const input = this.normalizeInput(text);
+    if (!input) {
+      new Notice("没有输入内容");
+      return false;
+    }
+    const file = this.getFile(WORKBENCH_PATH);
+    if (!file) {
+      new Notice("未找到 Workbench，完成记录未保存");
+      return false;
+    }
+    const entry = `- [x] ${input} ${CANONICAL_TASK_TAG} ✅ ${formatDate()}`;
+    await this.app.vault.process(file, (current) => insertIntoSection(current, "## 计划外记录", entry));
+    new Notice("已记录为刚完成；Today 与看板会自动汇总");
+    return true;
   }
 }
 
@@ -520,7 +573,6 @@ class LearningProgressDashboardView extends ItemView {
     super(leaf);
     this.plugin = plugin;
     this.data = null;
-    this.query = "";
   }
 
   getViewType() {
@@ -532,7 +584,7 @@ class LearningProgressDashboardView extends ItemView {
   }
 
   getIcon() {
-    return "map";
+    return "sprout";
   }
 
   async onOpen() {
@@ -551,166 +603,168 @@ class LearningProgressDashboardView extends ItemView {
     const shell = container.createDiv({ cls: "lpd-shell" });
     this.renderSidebar(shell.createDiv({ cls: "lpd-sidebar" }));
     this.renderMain(shell.createDiv({ cls: "lpd-main" }));
-    this.renderDetail(shell.createDiv({ cls: "lpd-detail" }));
   }
 
   renderSidebar(sidebar) {
-    sidebar.createDiv({ cls: "lpd-kicker", text: "Academic Vault" });
+    sidebar.createDiv({ cls: "lpd-kicker", text: "Student OS" });
     sidebar.createEl("h1", { text: "Learning Progress" });
-    sidebar.createDiv({ cls: "lpd-muted", text: "Dashboard 是显示和同步器；Markdown 才是事实源。" });
+    sidebar.createDiv({
+      cls: "lpd-muted",
+      text: "只显示已经确认的学习承诺与真实完成记录。这里不催办，也不处理任务。",
+    });
+    const stats = sidebar.createDiv({ cls: "lpd-stats" });
+    this.renderStat(stats, this.data.active.length, "当前推进");
+    this.renderStat(stats, this.data.queued.length, "确定待学");
+    this.renderStat(stats, this.data.completed.length, "完整成果");
 
-    const actions = sidebar.createDiv({ cls: "lpd-detail-actions" });
-    actions.createEl("button", { cls: "lpd-primary", text: "Open Today" }).addEventListener("click", () => {
-      this.plugin.openToday();
+    const actions = sidebar.createDiv({ cls: "lpd-nav" });
+    actions.createEl("button", { cls: "lpd-primary", text: "打开 Overall" }).addEventListener("click", () => {
+      this.plugin.openPath(OVERVIEW_PATH);
     });
-    actions.createEl("button", { cls: "lpd-ghost", text: "Record" }).addEventListener("click", () => {
-      this.plugin.openRecordModal();
-    });
-    actions.createEl("button", { cls: "lpd-ghost", text: "Refresh" }).addEventListener("click", () => this.refresh());
+    actions.createEl("button", { cls: "lpd-ghost", text: "刷新看板" }).addEventListener("click", () => this.refresh());
 
-    sidebar.createEl("input", {
-      cls: "lpd-search",
-      attr: { type: "search", placeholder: "Filter courses..." },
-    }).addEventListener("input", (event) => {
-      this.query = event.target.value;
-      this.render();
-    });
+    sidebar.createDiv({ cls: "lpd-sidebar-note", text: "只累计前进，不记录断签。" });
+  }
 
-    const legend = sidebar.createDiv({ cls: "lpd-legend" });
-    STATES.forEach((state) => {
-      const row = legend.createDiv({ cls: "lpd-legend-row" });
-      row.createSpan({ cls: `lpd-legend-swatch lpd-state-${state}` });
-      row.createSpan({ text: `${STATE_META[state].label} · ${state}` });
-    });
+  renderStat(parent, value, label) {
+    const stat = parent.createDiv({ cls: "lpd-stat" });
+    stat.createDiv({ cls: "lpd-stat-value", text: String(value) });
+    stat.createDiv({ cls: "lpd-muted", text: label });
   }
 
   renderMain(main) {
     const head = main.createDiv({ cls: "lpd-main-head" });
-    head.createEl("h2", { text: "Today Desk" });
-    head.createDiv({
-      cls: "lpd-muted",
-      text: `${this.data.workbench.tasks.length} current tasks · ${this.data.deadlines.length} upcoming deadlines`,
-    });
+    const title = head.createDiv();
+    title.createEl("h2", { text: "稳定生长" });
+    title.createDiv({ cls: "lpd-muted", text: "来自 Overall 与真实学习计划" });
 
-    this.renderTasks(main.createDiv({ cls: "lpd-panel" }));
-    this.renderDeadlines(main.createDiv({ cls: "lpd-panel" }));
-    this.renderToday(main.createDiv({ cls: "lpd-panel" }));
-    this.renderCourses(main.createDiv({ cls: "lpd-panel" }));
+    this.renderRecent(main.createDiv({ cls: "lpd-panel" }));
+    this.renderActive(main.createDiv({ cls: "lpd-panel" }));
+    this.renderQueue(main.createDiv({ cls: "lpd-panel" }));
+    this.renderCompleted(main.createDiv({ cls: "lpd-panel" }));
   }
 
-  renderTasks(panel) {
-    panel.createEl("h3", { text: "Workbench" });
-    if (this.data.workbench.tasks.length === 0) {
-      panel.createDiv({ cls: "lpd-empty", text: "Workbench 当前没有未完成任务。" });
+  renderRecent(panel) {
+    panel.createEl("h3", { text: "最近推进" });
+    if (this.data.recent.length === 0) {
+      panel.createDiv({ cls: "lpd-empty", text: "新的完成记录会从真实任务自动汇总到这里。" });
       return;
     }
-    for (const task of this.data.workbench.tasks) {
-      const row = panel.createDiv({ cls: "lpd-task-row" });
-      row.createEl("button", { cls: "lpd-mini", text: "✓" }).addEventListener("click", async () => {
-        await this.plugin.store.completeTask(task.id);
-        await this.refresh();
-        new Notice("任务已同步完成。");
-      });
+    const list = panel.createDiv({ cls: "lpd-recent-list" });
+    this.data.recent.slice(0, 10).forEach((task) => {
+      const row = list.createDiv({ cls: "lpd-recent-row" });
+      row.createDiv({ cls: "lpd-recent-date", text: task.doneDate.slice(5) });
       const body = row.createDiv();
-      body.createDiv({ cls: "lpd-course-title", text: task.text });
-      body.createDiv({ cls: "lpd-muted", text: task.project || "No project" });
-    }
-  }
-
-  renderDeadlines(panel) {
-    panel.createEl("h3", { text: "Deadlines" });
-    const items = this.data.deadlines.slice(0, 6);
-    if (items.length === 0) {
-      panel.createDiv({ cls: "lpd-empty", text: "暂无即将到来的截止日期。" });
-      return;
-    }
-    for (const item of items) {
-      panel.createDiv({ cls: "lpd-muted", text: `D-${item.days}｜${item.due}｜${item.body}` });
-    }
-  }
-
-  renderToday(panel) {
-    panel.createEl("h3", { text: "Today" });
-    panel.createDiv({ cls: "lpd-muted", text: this.data.today.path });
-    const completed = this.data.today.completed.slice(-5);
-    if (completed.length === 0) {
-      panel.createDiv({ cls: "lpd-empty", text: "今天还没有完成记录。" });
-    } else {
-      completed.forEach((line) => panel.createDiv({ cls: "lpd-muted", text: line.replace(/^\s*-\s*/, "") }));
-    }
-  }
-
-  renderCourses(panel) {
-    panel.createEl("h3", { text: "Courses" });
-    const query = this.query.trim().toLowerCase();
-    const courses = this.data.courses
-      .filter((course) => !query || [course.title, course.root, course.path].some((value) => value.toLowerCase().includes(query)))
-      .slice(0, 12);
-    if (courses.length === 0) {
-      panel.createDiv({ cls: "lpd-empty", text: "No courses match the filter." });
-      return;
-    }
-    for (const course of courses) {
-      const row = panel.createDiv({ cls: "lpd-course-row" });
-      const info = row.createDiv({ cls: "lpd-course-info" });
-      info.createDiv({ cls: "lpd-course-title", text: course.title });
-      info.createDiv({ cls: "lpd-course-path", text: `${course.root} · ${course.path}` });
-      const progress = this.courseProgress(course);
-      info.createDiv({
+      body.createDiv({ cls: "lpd-card-title", text: task.text });
+      body.createDiv({
         cls: "lpd-muted",
-        text: `${progress.learned}/${progress.total} 已学 · ${progress.organized} 已整理 · ${progress.mapped} 已成图`,
+        text: `${trackLabel(task.track)} · ${task.source}`,
       });
-      const nodes = row.createDiv({ cls: "lpd-track-nodes" });
-      course.lessons.slice(0, 30).forEach((lesson) => {
-        const node = nodes.createEl("button", {
-          cls: `lpd-lesson-node lpd-state-${lesson.state}`,
-          attr: { title: `${lesson.label} ${lesson.title} · ${STATE_META[lesson.state].label}` },
-        });
-        node.createSpan({ cls: "lpd-node-label", text: lesson.label });
-        node.addEventListener("click", () => this.plugin.openPath(lesson.path));
-      });
-    }
-  }
-
-  renderDetail(detail) {
-    detail.createDiv({ cls: "lpd-kicker", text: "Context" });
-    detail.createEl("h2", { text: "Sources" });
-    [
-      ["Overview", OVERVIEW_PATH],
-      ["Workbench", WORKBENCH_PATH],
-      ["Deadlines", DEADLINES_PATH],
-      ["Today", this.data.today.path],
-    ].forEach(([label, path]) => {
-      detail.createEl("button", { cls: "lpd-ghost", text: label }).addEventListener("click", () => this.plugin.openPath(path));
     });
+  }
 
-    detail.createEl("h2", { text: "Weekly Reviews" });
-    if (this.data.weeklyReviews.length === 0) {
-      detail.createDiv({ cls: "lpd-empty", text: "还没有周复盘。" });
-    } else {
-      this.data.weeklyReviews.forEach((file) => {
-        detail.createEl("button", { cls: "lpd-ghost", text: file.basename }).addEventListener("click", () => this.plugin.openPath(file.path));
+  renderActive(panel) {
+    panel.createEl("h3", { text: "当前推进" });
+    if (this.data.active.length === 0) {
+      panel.createDiv({ cls: "lpd-empty", text: "目前没有处于推进状态的学习线。" });
+      return;
+    }
+    const grid = panel.createDiv({ cls: "lpd-card-grid" });
+    this.data.active.forEach((track) => this.renderTrackCard(grid, track));
+  }
+
+  renderTrackCard(parent, track) {
+    const card = parent.createDiv({ cls: "lpd-card" });
+    const header = card.createDiv({ cls: "lpd-card-head" });
+    header.createDiv({ cls: "lpd-badge", text: trackLabel(track.track) });
+    if (track.path && track.path !== OVERVIEW_PATH) {
+      header.createEl("button", { cls: "lpd-link-button", text: track.title }).addEventListener("click", () => {
+        this.plugin.openPath(track.path);
       });
+    } else {
+      header.createDiv({ cls: "lpd-card-title", text: track.title });
+    }
+    if (track.total > 0 && !isOngoingKind(track.kind)) {
+      const percent = Math.round((track.completed / track.total) * 100);
+      const progress = card.createDiv({ cls: "lpd-progress" });
+      progress.setAttribute("role", "progressbar");
+      progress.setAttribute("aria-label", `${track.title} progress`);
+      progress.setAttribute("aria-valuemin", "0");
+      progress.setAttribute("aria-valuemax", String(track.total));
+      progress.setAttribute("aria-valuenow", String(track.completed));
+      progress.createDiv({ cls: "lpd-progress-fill", attr: { style: `width:${percent}%` } });
+      const unit = track.kind === "multi-stage-project" ? "个真实阶段" : "个真实单元";
+      card.createDiv({ cls: "lpd-progress-label", text: `${track.completed} / ${track.total} ${unit}` });
+      card.createDiv({
+        cls: "lpd-next",
+        text: track.next ? `下一项：${track.next.text}` : "这条学习线已经完成。",
+      });
+    } else if (isOngoingKind(track.kind)) {
+      const recentCount = (track.tasks || []).filter(
+        (task) => task.isDone && isRecentDate(task.doneDate)
+      ).length;
+      card.createDiv({ cls: "lpd-next", text: track.type || "持续能力训练" });
+      card.createDiv({ cls: "lpd-progress-label", text: `最近 28 天完成 ${recentCount} 次练习` });
+    } else {
+      card.createDiv({ cls: "lpd-next", text: track.type || "计划仍在确认中；不伪造百分比。" });
     }
   }
 
-  courseProgress(course) {
-    const lessons = course.lessons || [];
-    return {
-      total: lessons.length,
-      learned: lessons.filter((lesson) => stateDepth(lesson.state) >= 1).length,
-      organized: lessons.filter((lesson) => stateDepth(lesson.state) >= 2).length,
-      mapped: lessons.filter((lesson) => stateDepth(lesson.state) >= 3).length,
-    };
+  renderQueue(panel) {
+    panel.createEl("h3", { text: "确定待学" });
+    if (this.data.queued.length === 0) {
+      panel.createDiv({ cls: "lpd-empty", text: "目前没有等待启动的学习线。" });
+      return;
+    }
+    const list = panel.createDiv({ cls: "lpd-queue" });
+    this.data.queued.forEach((track) => {
+      const row = list.createDiv({ cls: "lpd-queue-row" });
+      const body = row.createDiv();
+      if (track.path && track.path !== OVERVIEW_PATH) {
+        body.createEl("button", { cls: "lpd-link-button", text: track.title }).addEventListener("click", () => {
+          this.plugin.openPath(track.path);
+        });
+      } else {
+        body.createDiv({ cls: "lpd-card-title", text: track.title });
+      }
+      body.createDiv({ cls: "lpd-muted", text: track.type || "具体计划待确定" });
+      const ongoing = isOngoingKind(track.kind);
+      row.createDiv({
+        cls: "lpd-queue-progress",
+        text:
+          track.total > 0 && !ongoing
+            ? `${track.completed}/${track.total}`
+            : ongoing
+              ? "持续练习"
+              : "待规划",
+      });
+    });
+  }
+
+  renderCompleted(panel) {
+    panel.createEl("h3", { text: "已完成成果" });
+    if (this.data.completed.length === 0) {
+      panel.createDiv({ cls: "lpd-empty lpd-empty-quiet", text: "完成的课程和阶段成果会一直保留在这里。" });
+      return;
+    }
+    const list = panel.createDiv({ cls: "lpd-completed" });
+    this.data.completed.forEach((track) => {
+      const result =
+        track.total > 0 && !isOngoingKind(track.kind)
+          ? `${track.completed}/${track.total}`
+          : track.completed > 0
+            ? `${track.completed} 次记录`
+            : "已完成";
+      list.createDiv({ cls: "lpd-completed-item", text: `${track.title} · ${result}` });
+    });
   }
 }
 
-module.exports = class LearningProgressDashboardPlugin extends Plugin {
+class LearningProgressDashboardPlugin extends Plugin {
   async onload() {
     this.store = new WorkflowStore(this.app);
     this.registerView(VIEW_TYPE, (leaf) => new LearningProgressDashboardView(leaf, this));
-
-    this.addRibbonIcon("map", "Learning Progress Dashboard", () => this.openDashboard());
+    this.addRibbonIcon("sprout", "Learning Progress Dashboard", () => this.openDashboard());
     this.addCommand({
       id: "open-learning-progress-dashboard",
       name: "Open Learning Progress Dashboard",
@@ -726,16 +780,26 @@ module.exports = class LearningProgressDashboardPlugin extends Plugin {
       name: "Open today note",
       callback: () => this.openToday(),
     });
-
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
-        if (isWorkflowFile(file)) this.refreshViews();
+        if (this.isDashboardSource(file)) this.refreshViews();
       })
     );
-    this.app.workspace.onLayoutReady(async () => {
-      await this.store.pruneWorkbenchDone();
-      await this.openDashboard();
+    this.app.workspace.onLayoutReady(() => {
+      void this.openToday();
     });
+  }
+
+  isDashboardSource(file) {
+    const frontmatter = file instanceof TFile ? this.app.metadataCache.getFileCache(file)?.frontmatter : null;
+    return (
+      file instanceof TFile &&
+      file.extension === "md" &&
+      (file.path === OVERVIEW_PATH ||
+        file.path === WORKBENCH_PATH ||
+        file.path.startsWith(`${PLAN_FOLDER}/`) ||
+        frontmatter?.student_os === "learning-plan")
+    );
   }
 
   onunload() {
@@ -763,17 +827,22 @@ module.exports = class LearningProgressDashboardPlugin extends Plugin {
   }
 
   async openRecordModal() {
-    const data = await this.store.readDashboardData();
-    new RecordProgressModal(this.app, data.workbench.tasks, async ({ taskId, note, done }) => {
-      if (taskId === "unplanned") {
-        await this.store.recordUnplanned(note);
-      } else if (done) {
-        await this.store.completeTask(taskId, note);
-      } else {
-        await this.store.recordTaskProgress(taskId, note);
+    const tasks = await this.store.taskChoices();
+    new RecordProgressModal(
+      this.app,
+      tasks,
+      async (task, note) => {
+        const completed = await this.store.completeCanonicalTask(task, note);
+        if (completed) await this.refreshViews();
+        return completed;
+      },
+      (text) => this.store.saveInput(text),
+      async (text) => {
+        const recorded = await this.store.recordCompleted(text);
+        if (recorded) await this.refreshViews();
+        return recorded;
       }
-      await this.refreshViews();
-    }).open();
+    ).open();
   }
 
   async openPath(path) {
@@ -785,4 +854,15 @@ module.exports = class LearningProgressDashboardPlugin extends Plugin {
     }
     await this.app.workspace.getLeaf(false).openFile(file);
   }
+}
+
+module.exports = LearningProgressDashboardPlugin;
+module.exports.__test = {
+  isOngoingKind,
+  locateTaskLine,
+  parseCompletedRecords,
+  parseFrontmatter,
+  parseOverviewTracks,
+  parsePlanText,
+  parseTaskLine,
 };
