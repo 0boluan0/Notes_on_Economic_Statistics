@@ -10,7 +10,7 @@ created_by: "fragments"
 # Fragments
 
 > [!summary] 导航
-> 共 17 篇 fragment。按来源类型分组，摘要取自 `## 一句话总结`。
+> 共 18 篇 fragment。按来源类型分组，摘要取自 `## 一句话总结`。
 
 > [!warning] 待补信息
 
@@ -32,6 +32,7 @@ created_by: "fragments"
 
 | 标题 | 作者/频道 | 日期 | 标签 | 一句话总结 |
 |---|---|---|---|---|
+| [[Bloomberg UK - 2026-11-24\|Bloomberg UK]] | Bloomberg | 2026-11-24 | source/web, topic/financial-news | 彭博英国版适合追踪英国商业与经济新闻，也方便从一篇报道找到相关的股指或汇率，核对市场当时怎样变化。 |
 | [[Textream - 2026-04-20\|Textream]] | Fatih Kadir Akin | 2026-04-20 | source/web, tool/teleprompter, macos/app, creator/workflow | Textream 是一个免费、开源的 macOS 提词器应用，把脚本以 Dynamic Island 风格提示层、浮窗、全屏或 Sidecar iPad 的形式放在说话者视线附近，并通过实时语音跟踪、经典自动滚动、语音触发滚动来减少直播、访谈、演讲、播客录制时的视线偏移和流程中断。 |
 
 ## youtube
