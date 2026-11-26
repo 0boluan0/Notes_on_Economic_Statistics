@@ -23,7 +23,7 @@
 ## Student operating system
 
 - Before personal planning, teaching, learning-record work, or LSE programme/support decisions, read `99_学习情况记录/Student OS 规则.md` when present and follow its relevant resource routing. Its private operating rules stay outside Git.
-- Course-material updates include the linked Hanvon learning books and computer code/data entries. Before updates or any Hanvon transfer, classification, cleanup, or handwriting return, read `99_学习情况记录/手写接收/汉王/传输与归档规则.md`; delivery requires the intended native entry point and classification, not file copying alone.
+- Course-material updates include computer code/data entries. Hanvon study books are prepared only on specific request. Before updates or any Hanvon transfer, classification, cleanup, or handwriting return, read `99_学习情况记录/手写接收/汉王/传输与归档规则.md`. Hanvon delivery requires the intended native entry point and classification.
 
 ## Knowledge architecture
 
