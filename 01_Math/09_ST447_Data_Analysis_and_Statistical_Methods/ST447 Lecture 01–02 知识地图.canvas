@@ -1,0 +1,673 @@
+{
+  "nodes": [
+    {
+      "id": "19310c67ffc60ab5",
+      "type": "group",
+      "x": 16,
+      "y": 228,
+      "width": 2264,
+      "height": 390,
+      "label": "Sampling model and statistic · 抽样模型与统计量",
+      "color": "5"
+    },
+    {
+      "id": "2f8b79ba27d0c468",
+      "type": "group",
+      "x": 16,
+      "y": 678,
+      "width": 518,
+      "height": 1900,
+      "label": "Event probabilities · 事件概率",
+      "color": "#327D87"
+    },
+    {
+      "id": "c21acee0b0c64bf0",
+      "type": "group",
+      "x": 598,
+      "y": 678,
+      "width": 518,
+      "height": 1900,
+      "label": "Accuracy and consistency · 精度与一致性",
+      "color": "4"
+    },
+    {
+      "id": "ac82479bf5210390",
+      "type": "group",
+      "x": 1180,
+      "y": 678,
+      "width": 518,
+      "height": 1900,
+      "label": "Large samples · 大样本",
+      "color": "5"
+    },
+    {
+      "id": "4d9e2555a34a9ba7",
+      "type": "group",
+      "x": 1762,
+      "y": 678,
+      "width": 518,
+      "height": 1900,
+      "label": "Normal approximation and intervals · 正态近似与区间",
+      "color": "6"
+    },
+    {
+      "id": "c49f60281f261622",
+      "type": "group",
+      "x": 16,
+      "y": 2638,
+      "width": 1100,
+      "height": 394,
+      "label": "Comparing estimates · 组合估计量",
+      "color": "2"
+    },
+    {
+      "id": "118291d9a6538215",
+      "type": "group",
+      "x": 16,
+      "y": 3120,
+      "width": 2264,
+      "height": 334,
+      "label": "Practice",
+      "color": "#586C83"
+    },
+    {
+      "id": "90b732358d89c7e6",
+      "type": "text",
+      "x": 16,
+      "y": 0,
+      "width": 2264,
+      "height": 186,
+      "text": "<!-- bilingual-en:start -->\n# ST447 · Lecture 01–02\n**From samples to inference**\n<!-- bilingual-en:end -->\n\n**从样本到统计推断。** 做题时先写目标和抽样方式。顺着箭头读，每次都说出「已知什么、用哪条规则、为什么能用」。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=1|Lecture 01 · Ch. 2 pp. 1–28]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=29|Lecture 02 · Ch. 2 pp. 29–40]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 03 - LLN CLT and Monte Carlo Integration.pdf#page=1|Lecture 02 · Ch. 3 pp. 1–31]]",
+      "color": "5"
+    },
+    {
+      "id": "5b9ee2bda58f250a",
+      "type": "text",
+      "x": 48,
+      "y": 260,
+      "width": 454,
+      "height": 326,
+      "text": "<!-- bilingual-en:start -->\n**Population and sample**\n<!-- bilingual-en:end -->\n\n**总体、随机样本与目标**  \n抽样模型写成 $X_1,\\ldots,X_n\\overset{\\mathrm{iid}}{\\sim}F$ 时，包含独立、同分布两个条件。$X_i$ 是抽样前的随机变量，$x_i$ 是这次看到的数值。\n\n参数模型指定分布族 $F(\\cdot;\\theta)$，估未知的 $\\theta$。非参数模型可直接估 $F$ 或 $F(x)$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=11|Ch. 2 pp. 11–18, 36–38]] · [[00_Knowledge/独立同分布|IID]]",
+      "color": "5"
+    },
+    {
+      "id": "6da02f24394486b8",
+      "type": "text",
+      "x": 630,
+      "y": 260,
+      "width": 454,
+      "height": 326,
+      "text": "<!-- bilingual-en:start -->\n**Estimator and sampling law**\n<!-- bilingual-en:end -->\n\n**估计量、估计值与抽样分布**  \n目标 $\\theta$ 固定。规则 $T_n=g(X_1,\\ldots,X_n)$ 是估计量。将观测 $x_1,\\ldots,x_n$ 代进去得到估计值 $t_n$。\n\n固定 $\\theta$ 重复抽样，$T_n$ 的分布是抽样分布（sampling distribution）。$E_\\theta$、$\\operatorname{Var}_\\theta$ 都在这套抽样机制下计算。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=13|Ch. 2 pp. 13–16, 26]] · [[00_Knowledge/抽样分布|Sampling distribution]]",
+      "color": "5"
+    },
+    {
+      "id": "505c2334956aecfd",
+      "type": "text",
+      "x": 1212,
+      "y": 260,
+      "width": 454,
+      "height": 326,
+      "text": "<!-- bilingual-en:start -->\n**Expectation and covariance**\n<!-- bilingual-en:end -->\n\n**期望、方差与协方差**  \n$E(\\sum_i a_iX_i)=\\sum_i a_iE(X_i)$。\n\n$\\operatorname{Var}\\!\\left(\\sum_i a_iX_i\\right)=\\sum_i a_i^2\\operatorname{Var}(X_i)+2\\sum_{i<j}a_ia_j\\operatorname{Cov}(X_i,X_j)$。\n\n期望的线性性无须独立。独立（或两两不相关）使协方差项为零。二阶矩满足 $E(X^2)=\\operatorname{Var}(X)+(EX)^2$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=19|Ch. 2 pp. 19–22]] · [[00_Knowledge/和的方差协方差项|Variance of a sum]]",
+      "color": "5"
+    },
+    {
+      "id": "21b50bc69dcb728e",
+      "type": "text",
+      "x": 1794,
+      "y": 260,
+      "width": 454,
+      "height": 326,
+      "text": "<!-- bilingual-en:start -->\n**Sample mean**\n<!-- bilingual-en:end -->\n\n**样本均值的中心与尺度**  \niid 且 $EX_i=\\mu,\\ \\operatorname{Var}(X_i)=\\sigma^2<\\infty$ 时，$\\bar X_n=\\sum_iX_i/n$。\n$$\nE\\bar X_n=\\mu,\\qquad \\operatorname{Var}(\\bar X_n)=\\frac{\\sigma^2}{n}.\n$$\n每项乘 $1/n$，方差乘 $1/n^2$，再加 $n$ 项。单个观测的 SD 是 $\\sigma$，样本均值的抽样 SD 是 $\\sigma/\\sqrt n$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=22|Ch. 2 p. 22]] · [[00_Knowledge/样本均值方差判据|Variance of a sample mean]]",
+      "color": "5"
+    },
+    {
+      "id": "07ebabdb45cb5e6c",
+      "type": "text",
+      "x": 48,
+      "y": 710,
+      "width": 454,
+      "height": 346,
+      "text": "<!-- bilingual-en:start -->\n**CDF, quantiles and Q–Q plots**\n<!-- bilingual-en:end -->\n\n**从累计比例看分布形状**  \n$F(x)=P(X\\le x)$ 从阈值得到概率。$Q_F(u)=\\inf\\{x:F(x)\\ge u\\}$ 从概率水平找位置。\n\n若 $F(x)=G((x-a)/b),\\ b>0$，则 $Q_F(u)=a+bQ_G(u)$。横轴放 $Q_G(u)$，纵轴放 $Q_F(u)$，得到斜率为 $b$ 的直线。样本 Q–Q 图用经验分位数检查分布形状。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=5|Ch. 2 pp. 5–10]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/04_Exercises/Exercise_01/ST447 - Exercise 1.pdf#page=2|Exercise 1 Q2]] · [[00_Knowledge/总体分位数|Quantile]]",
+      "color": "#327D87"
+    },
+    {
+      "id": "010199f8a58456af",
+      "type": "text",
+      "x": 630,
+      "y": 710,
+      "width": 454,
+      "height": 346,
+      "text": "<!-- bilingual-en:start -->\n**Bias, variance and MSE**\n<!-- bilingual-en:end -->\n\n**同一估计量的两种误差来源**  \n若 $T$ 的二阶矩有限，设 $m=E_\\theta T$。把 $T-\\theta$ 拆成 $(T-m)+(m-\\theta)$。第二项固定，且 $E_\\theta(T-m)=0$，所以展开平方后的交叉项消失。\n$$\nE_\\theta[(T-\\theta)^2]\n=\\operatorname{Var}_\\theta(T)+(m-\\theta)^2.\n$$\n左边是 MSE，$m-\\theta$ 是偏差。无偏时 MSE 等于方差。比较精度时把两项都算上。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=27|Ch. 2 pp. 27–29]] · [[00_Knowledge/均方误差|MSE]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2022-2023/ST447 - 2022-2023 - Exam.pdf#page=2|2022–23 Q1(a)]]",
+      "color": "4"
+    },
+    {
+      "id": "7ef89687135b6a11",
+      "type": "text",
+      "x": 1212,
+      "y": 710,
+      "width": 454,
+      "height": 346,
+      "text": "<!-- bilingual-en:start -->\n**Weak law of large numbers**\n<!-- bilingual-en:end -->\n\n**均值会靠近哪里**  \n由 $E\\bar X_n=\\mu$ 和 $\\operatorname{Var}(\\bar X_n)=\\sigma^2/n$，对每个 $\\varepsilon>0$，\n$$\nP(|\\bar X_n-\\mu|>\\varepsilon)\\le\\frac{\\sigma^2}{n\\varepsilon^2}\\to0.\n$$\n所以 $\\bar X_n\\xrightarrow{\\mathrm P}\\mu$。这里用 Chebyshev，也就是对中心化的平方误差用 Markov。iid 样本也可用有限一阶绝对矩版本的 WLLN。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 03 - LLN CLT and Monte Carlo Integration.pdf#page=3|Ch. 3 pp. 3–5]] · [[00_Knowledge/弱大数定律|Weak LLN]]",
+      "color": "4"
+    },
+    {
+      "id": "30a4cccb8aa2645d",
+      "type": "text",
+      "x": 1794,
+      "y": 710,
+      "width": 454,
+      "height": 346,
+      "text": "<!-- bilingual-en:start -->\n**Exact normal law and CLT**\n<!-- bilingual-en:end -->\n\n**放大误差后看形状**  \niid 且 $0<\\sigma^2<\\infty$ 时，\n$$\nZ_n=\\frac{\\bar X_n-\\mu}{\\sigma/\\sqrt n}\n\\xrightarrow{\\mathrm D}N(0,1).\n$$\nLLN 让 $\\bar X_n$ 的分布收缩到 $\\mu$。CLT 把误差放大后看形状。独立正态变量的和仍是正态，所以正态样本的 $Z_n$ 在任意 $n$ 下都精确服从 $N(0,1)$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=15|Ch. 2 pp. 15, 25]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 03 - LLN CLT and Monte Carlo Integration.pdf#page=12|Ch. 3 pp. 12–18]] · [[00_Knowledge/经典中心极限定理|CLT]]",
+      "color": "6"
+    },
+    {
+      "id": "95a62a0fe0c0ecbf",
+      "type": "text",
+      "x": 48,
+      "y": 1180,
+      "width": 454,
+      "height": 366,
+      "text": "<!-- bilingual-en:start -->\n**Event → Bernoulli → proportion**\n<!-- bilingual-en:end -->\n\n**把概率变成样本均值**  \n令 $Y_i=\\mathbf1\\{X_i\\in A\\}$，$p=P(X_i\\in A)$。则 $EY_i=p$，且 $Y_i^2=Y_i$，所以 $\\operatorname{Var}(Y_i)=p(1-p)$。\n\niid 时 $H_n=\\sum_iY_i\\sim\\mathrm{Bin}(n,p)$。比例 $\\hat p_n=H_n/n$ 是样本均值，所以\n$$\nE_p\\hat p_n=p,\\qquad \\operatorname{Var}_p(\\hat p_n)=p(1-p)/n.\n$$\n已知 $p$ 时可用二项分布算有限样本概率。固定 $0<p<1$ 时可用 CLT 做大样本近似。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=11|Ch. 2 pp. 11–12, 28]] · [[00_Knowledge/Bernoulli和的二项分布|Bernoulli sum]]",
+      "color": "#327D87"
+    },
+    {
+      "id": "d0cb176345ba38d6",
+      "type": "text",
+      "x": 630,
+      "y": 1180,
+      "width": 454,
+      "height": 366,
+      "text": "<!-- bilingual-en:start -->\n**From squared error to consistency**\n<!-- bilingual-en:end -->\n\n**从误差的平均大小到尾概率**  \n对非负 $U$，$P(U>t)\\le EU/t$。令 $U=(T_n-\\theta)^2$、$t=\\varepsilon^2$，得到\n$$\nP_\\theta(|T_n-\\theta|>\\varepsilon)\n\\le \\frac{\\operatorname{MSE}_\\theta(T_n)}{\\varepsilon^2}.\n$$\n若 MSE 趋零，对每个固定 $\\theta$、$\\varepsilon>0$，左边也趋零。课件的关系是均方收敛 $\\Rightarrow$ 依概率收敛 $\\Rightarrow$ 依分布收敛。一致性用的是依概率收敛，也可直接算左边。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=23|Ch. 2 pp. 23, 29]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 03 - LLN CLT and Monte Carlo Integration.pdf#page=1|Ch. 3 pp. 1–3]] · [[00_Knowledge/估计量一致性|Consistency]]",
+      "color": "4"
+    },
+    {
+      "id": "2210d0e30623c149",
+      "type": "text",
+      "x": 1212,
+      "y": 1180,
+      "width": 454,
+      "height": 366,
+      "text": "<!-- bilingual-en:start -->\n**Sampling SD and estimated SE**\n<!-- bilingual-en:end -->\n\n**先推理论尺度，再用数据估计**  \n本课称 $s_n=\\sqrt{\\operatorname{Var}(T_n)}$ 为抽样标准差（STD），称数据算出的 $\\hat s_n$ 为标准误（SE）。\n\n均值尺度由 $\\sigma/\\sqrt n$ 代入成 $S_n/\\sqrt n$。\n\n比例尺度由 $\\sqrt{p(1-p)/n}$ 代入成 $\\sqrt{\\hat p_n(1-\\hat p_n)/n}$。\n\n当 $p$ 在 $(0,1)$ 内，$\\hat p_n\\xrightarrow{\\mathrm P}p$。连续映射使比例的 $\\hat s_n/s_n\\xrightarrow{\\mathrm P}1$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=28|Ch. 2 pp. 28, 33]] · [[00_Knowledge/连续映射定理|Continuous mapping]]",
+      "color": "5"
+    },
+    {
+      "id": "cadfb61d70f1c97f",
+      "type": "text",
+      "x": 1794,
+      "y": 1180,
+      "width": 454,
+      "height": 366,
+      "text": "<!-- bilingual-en:start -->\n**Plug-in normal approximation**\n<!-- bilingual-en:end -->\n\n**为什么换分母后还能用正态**  \n先得理论标准化 $Z_n=(T_n-\\theta)/s_n\\xrightarrow{\\mathrm D}N(0,1)$。再证 $s_n/\\hat s_n\\xrightarrow{\\mathrm P}1$，于是\n$$\n\\frac{T_n-\\theta}{\\hat s_n}=Z_n\\cdot\\frac{s_n}{\\hat s_n}\n\\xrightarrow{\\mathrm D}N(0,1).\n$$\n这一步用 Slutsky，两因子可以来自同一份样本。硬币比例取固定 $0<p<1$，此时 $\\hat s_n=0$ 的概率 $p^n+(1-p)^n\\to0$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=24|Ch. 2 pp. 24, 30, 33]] · [[00_Knowledge/Slutsky定理|Slutsky]]",
+      "color": "6"
+    },
+    {
+      "id": "f2a01ff36dbb199f",
+      "type": "text",
+      "x": 48,
+      "y": 1670,
+      "width": 454,
+      "height": 396,
+      "text": "<!-- bilingual-en:start -->\n**Empirical CDF**\n<!-- bilingual-en:end -->\n\n**固定阈值，复用硬币比例**  \n令 $A=\\{X\\le x\\}$，用 $\\widehat F_n(x)=n^{-1}\\sum_i\\mathbf1\\{X_i\\le x\\}$ 估 $F(x)$。每个指标成功率是 $F(x)$。\n$$\n\\begin{aligned}E\\widehat F_n(x)&=F(x),\\\\\n\\operatorname{Var}(\\widehat F_n(x))&=\\frac{F(x)[1-F(x)]}{n}.\\end{aligned}\n$$\n固定 $x$ 时有逐点一致性。若 $0<F(x)<1$，可沿「CLT → 代入 SE → 置信区间」走。课件另给出 $\\sup_x|\\widehat F_n(x)-F(x)|\\xrightarrow{\\mathrm P}0$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=38|Ch. 2 pp. 38–40]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/04_Exercises/Exercise_01/ST447 - Exercise 1.pdf#page=3|Exercise 1 Q6(a,c)]]",
+      "color": "#327D87"
+    },
+    {
+      "id": "40bbe3bcbb25af38",
+      "type": "text",
+      "x": 630,
+      "y": 1670,
+      "width": 454,
+      "height": 396,
+      "text": "<!-- bilingual-en:start -->\n**Adjusted coin estimator**\n<!-- bilingual-en:end -->\n\n**区分无偏、渐近无偏与一致**  \n令 $H_n\\sim\\mathrm{Bin}(n,p)$，取 $T_n=(H_n+1)/(n+2)$。则\n$$\n\\operatorname{Bias}_p(T_n)=\\frac{1-2p}{n+2},\n\\quad \\operatorname{Var}_p(T_n)=\\frac{np(1-p)}{(n+2)^2}.\n$$\n代回 MSE，两项均趋零，得一致。若从平方展开，须用 $E(H_n^2)=np(1-p)+(np)^2$。\n\n$E T_n\\to p$ 只说明渐近无偏。反例 $T_n=Y_1$ 始终无偏，但在 $0<p<1$ 时波动不会随 $n$ 缩小。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=27|Ch. 2 pp. 27–29]] · [[00_Knowledge/无偏不推出一致|Unbiasedness and consistency]]",
+      "color": "4"
+    },
+    {
+      "id": "80cf2fa7e85502ec",
+      "type": "text",
+      "x": 1212,
+      "y": 1670,
+      "width": 454,
+      "height": 396,
+      "text": "<!-- bilingual-en:start -->\n**Sample variance and Slutsky**\n<!-- bilingual-en:end -->\n\n**把复杂统计量改写成简单样本矩**  \n$S_n^2=\\frac n{n-1}(\\overline{X^2}-\\bar X_n^2)$。iid 且 $EX^2<\\infty$ 时，$\\overline{X^2}\\xrightarrow{\\mathrm P}EX^2$，$\\bar X_n\\xrightarrow{\\mathrm P}\\mu$。因而 $S_n^2\\xrightarrow{\\mathrm P}\\sigma^2$。若 $\\mu\\ne0$，再得 $S_n/\\bar X_n\\xrightarrow{\\mathrm P}\\sigma/\\mu$（变异系数）。\n\n同一个中心化技巧：$\\sum_i(X_i-\\bar X_n)=0$，所以\n$$\n\\sum_i(X_i-a)^2=(n-1)S_n^2+n(\\bar X_n-a)^2.\n$$\n因此平方离差和在 $a=\\bar X_n$ 最小。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=24|Ch. 2 pp. 24–25]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 03 - LLN CLT and Monte Carlo Integration.pdf#page=5|Ch. 3 p. 5]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/04_Exercises/Exercise_01/ST447 - Exercise 1.pdf#page=2|Exercise 1 Q3]]",
+      "color": "5"
+    },
+    {
+      "id": "603c20977759fd55",
+      "type": "text",
+      "x": 1794,
+      "y": 1670,
+      "width": 454,
+      "height": 396,
+      "text": "<!-- bilingual-en:start -->\n**Invert the central event**\n<!-- bilingual-en:end -->\n\n**用正态分位数反解区间**  \n$z=z_{\\alpha/2}$ 留下右尾面积 $\\alpha/2$。当尺度 $s>0$，\n$$\n-z\\le\\frac{T_n-\\theta}{s}\\le z\n\\iff T_n-zs\\le\\theta\\le T_n+zs.\n$$\niid 正态且 $\\sigma$ 已知，取 $s=\\sigma/\\sqrt n$，得到精确均值区间。若用渐近正态的标准化统计量，取 $s=\\hat s_n$，得到大样本近似区间。\n\n双侧 95% 取 $z_{0.025}\\approx1.96$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=31|Ch. 2 pp. 31–35]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2024-2025/ST447 - 2024-2025 - Exam.pdf#page=2|2024–25 Q1(b)]]",
+      "color": "6"
+    },
+    {
+      "id": "d4d93a959fc033cc",
+      "type": "text",
+      "x": 48,
+      "y": 2190,
+      "width": 454,
+      "height": 356,
+      "text": "<!-- bilingual-en:start -->\n**A difference of nested events**\n<!-- bilingual-en:end -->\n\n**区间概率可直接写成一个指标**  \n$x<y$ 时，$\\mathbf1\\{X_i\\le y\\}-\\mathbf1\\{X_i\\le x\\}=\\mathbf1\\{x<X_i\\le y\\}$。设 $r=F(y)-F(x)$、$\\hat r=\\widehat F_n(y)-\\widehat F_n(x)$，一次转写就得到\n$$\n\\operatorname{SD}(\\hat r)=\\sqrt{r(1-r)/n},\\quad\n\\operatorname{SE}(\\hat r)=\\sqrt{\\hat r(1-\\hat r)/n}.\n$$\n若被要求算两个 ECDF 值的协方差，$x<y$ 时指标乘积等于较小事件的指标，故协方差是 $F(x)[1-F(y)]/n$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/04_Exercises/Exercise_01/ST447 - Exercise 1.pdf#page=3|Exercise 1 Q6(b,d)]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2023-2024/ST447 - 2023-2024 - Exam.pdf#page=2|2023–24 Q1(b)(ii)]]",
+      "color": "#327D87"
+    },
+    {
+      "id": "accafccd791b4ca0",
+      "type": "text",
+      "x": 630,
+      "y": 2190,
+      "width": 454,
+      "height": 356,
+      "text": "<!-- bilingual-en:start -->\n**Consistency by a direct tail calculation**\n<!-- bilingual-en:end -->\n\n**已知抽样分布时，直接算偏离概率**  \n对 $X_i$ iid、支持集为 $(0,\\theta)$，令 $M_n=\\max_i X_i$。当 $0<\\varepsilon<\\theta$，\n$$\nP_\\theta(|M_n-\\theta|>\\varepsilon)\n=P_\\theta(M_n<\\theta-\\varepsilon)\n=F_\\theta(\\theta-\\varepsilon)^n\n$$\n（连续模型）。若 $F_\\theta(\\theta-\\varepsilon)<1$，概率趋零。若 $\\varepsilon\\ge\\theta$，概率为零。2024–25 真题给 $F_\\theta(t)=(t/\\theta)^2$（$0<t<\\theta$）。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2024-2025/ST447 - 2024-2025 - Exam.pdf#page=3|2024–25 Q3(a)(ii–iii)]]",
+      "color": "4"
+    },
+    {
+      "id": "24d8a1e05cb3089d",
+      "type": "text",
+      "x": 1212,
+      "y": 2190,
+      "width": 454,
+      "height": 356,
+      "text": "<!-- bilingual-en:start -->\n**Monte Carlo averages**\n<!-- bilingual-en:end -->\n\n**把模拟的输出也当作样本**  \n若目标是 $E(G)$，独立重复生成 $G_1,\\ldots,G_M$。期望线性性给出 $E\\bar G_M=EG$。若 $E|G|<\\infty$，LLN 给出 $\\bar G_M\\xrightarrow{\\mathrm P}EG$。若 $\\operatorname{Var}(G)<\\infty$，估计的模拟标准误是 $S_G/\\sqrt M$。\n\n估 $P(X<Y)$，令 $G_j=\\mathbf1\\{X_j<Y_j\\}$。估单位圆面积，在 $[-1,1]^2$ 均匀取点，估命中率再乘 $4$。面积的 SE 也乘 $4$。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 03 - LLN CLT and Monte Carlo Integration.pdf#page=19|Ch. 3 pp. 19–23]] · [[00_Knowledge/Monte Carlo均值标准误|Monte Carlo SE]]",
+      "color": "5"
+    },
+    {
+      "id": "112030acd0b3ccaa",
+      "type": "text",
+      "x": 1794,
+      "y": 2190,
+      "width": 454,
+      "height": 356,
+      "text": "<!-- bilingual-en:start -->\n**What 95% covers**\n<!-- bilingual-en:end -->\n\n**覆盖率属于重复抽样的区间规则**  \n区间 $[L(X),U(X)]$ 随样本变化，真值 $\\theta$ 固定。按同一规则重复抽样，95% 区间的覆盖率精确或近似为 95%。\n\n同样观测到 $\\hat p=0.30$，$n=100$ 时 $\\widehat s\\approx0.0458$。按 $1.96\\widehat s$ 计算半宽，区间约为 $(0.210,0.390)$。课件 p. 34 的印刷区间用了 $1$ 倍 SE。比例接近边界或样本很小时，正态覆盖近似可能较差。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=32|Ch. 2 pp. 32–35]] · [[00_Knowledge/置信区间覆盖率|Coverage]]",
+      "color": "6"
+    },
+    {
+      "id": "a2e287f1021faf27",
+      "type": "text",
+      "x": 48,
+      "y": 2670,
+      "width": 454,
+      "height": 332,
+      "text": "<!-- bilingual-en:start -->\n**Two events on the same draw**\n<!-- bilingual-en:end -->\n\n**同一份数据先逐行作差**  \n同一次投掷可同时产生「奇数」与「不大于 3」两个指标。设 $W_i=I(A_i)-I(B_i)$，估 $P(A)-P(B)$ 用 $\\bar W_n$。\n\n$\\operatorname{Var}(\\bar W_n)=\\operatorname{Var}(W_i)/n$。展开 $\\operatorname{Var}(W_i)$ 时，交叉项是 $-2\\operatorname{Cov}(I_A,I_B)$，其中\n$\\operatorname{Cov}(I_A,I_B)=P(A\\cap B)-P(A)P(B)$。算 SE 可把这些概率换成样本比例，或用 $S_W/\\sqrt n$ 估抽样 SD。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2024-2025/ST447 - 2024-2025 - Exam.pdf#page=2|2024–25 Q1(d)]] · [[00_Knowledge/指示变量协方差|Indicator covariance]]",
+      "color": "2"
+    },
+    {
+      "id": "28443489c8b40044",
+      "type": "text",
+      "x": 630,
+      "y": 2670,
+      "width": 454,
+      "height": 332,
+      "text": "<!-- bilingual-en:start -->\n**Two independent samples**\n<!-- bilingual-en:end -->\n\n**两组独立时，带平方权重加方差**  \n第一组有 $n$ 个 iid Bernoulli$(p)$，第二组有 $m$ 个 iid Bernoulli$(q)$，两组独立。估 $p-2q$ 用 $\\hat p-2\\hat q$。\n$$\n\\operatorname{Var}(\\hat p-2\\hat q)\n=\\frac{p(1-p)}n+\\frac{4q(1-q)}m.\n$$\n先用 $\\hat p,\\hat q$ 代入，再开平方得 SE。两组样本都足够大且 $p,q\\in(0,1)$ 时，用两组独立的 CLT 得到近似区间。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/04_Exercises/Exercise_01/ST447 - Exercise 1.pdf#page=2|Exercise 1 Q4]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2023-2024/ST447 - 2023-2024 - Exam.pdf#page=2|2023–24 Q1(a)]]",
+      "color": "2"
+    },
+    {
+      "id": "1fd83bbc025d891c",
+      "type": "text",
+      "x": 1212,
+      "y": 2670,
+      "width": 454,
+      "height": 332,
+      "text": "<!-- bilingual-en:start -->\n**One run, many replications**\n<!-- bilingual-en:end -->\n\n**先写一次试验，再重复抽样**  \n在 R 中，函数生成**一次**试验的输出。一次试验有停止规则时，用 `while` 表达。外层再用 `replicate` 或 `for` 独立重复。\n\n若模拟 $\\bar X_n$ 的抽样分布，每次生成 $n$ 个观测，再重复 $M$ 次。$n$ 控制每一个均值的抽样波动，$M$ 控制模拟图形及覆盖率估计的波动。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 03 - LLN CLT and Monte Carlo Integration.pdf#page=6|Ch. 3 pp. 6–8, 13–15]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 03 - LLN CLT and Monte Carlo Integration.pdf#page=24|Ch. 3 pp. 24–31]]",
+      "color": "5"
+    },
+    {
+      "id": "475bc315f13b8083",
+      "type": "text",
+      "x": 1794,
+      "y": 2670,
+      "width": 454,
+      "height": 332,
+      "text": "<!-- bilingual-en:start -->\n**From intervals to testing questions**\n<!-- bilingual-en:end -->\n\n**检验问数据是否足以反对原假设**  \n估计同一枚硬币的 $p$ 时，可以用区间表达估计的不确定性。若问题换成「它是否公平」，就写原假设 $H_0:p=0.5$，在原假设下看结果离假设值有多远。\n\n本讲引入的判断是「拒绝」或「不拒绝」$H_0$。具体检验要由备择假设决定看左尾、右尾还是两尾。\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=35|Ch. 2 p. 35]]",
+      "color": "6"
+    },
+    {
+      "id": "1d3a88c4b1c9906f",
+      "type": "text",
+      "x": 48,
+      "y": 3152,
+      "width": 2200,
+      "height": 100,
+      "text": "### Reconstruct the route before calculating\nRead a question, close the map and sketch your route. For each arrow, write the identity or theorem and the condition you need.",
+      "color": "#586C83"
+    },
+    {
+      "id": "9ea5306198a84dc6",
+      "type": "text",
+      "x": 48,
+      "y": 3282,
+      "width": 454,
+      "height": 145,
+      "text": "**A probability from a die**\n\nTrace Q1(a), Q1(b) and Q1(d) from the target to the final expression.\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2024-2025/ST447 - 2024-2025 - Exam.pdf#page=2|2024–25 Q1(a, b, d)]]",
+      "color": "#586C83"
+    },
+    {
+      "id": "0756764c1e05a560",
+      "type": "text",
+      "x": 630,
+      "y": 3282,
+      "width": 454,
+      "height": 145,
+      "text": "**Prove an identity and a limit**\n\nDerive the MSE identity, then justify the probability limit in a different problem.\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2022-2023/ST447 - 2022-2023 - Exam.pdf#page=2|2022–23 Q1(a)]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/04_Exercises/Exercise_01/ST447 - Exercise 1.pdf#page=2|Exercise 1 Q3(b)]]",
+      "color": "#586C83"
+    },
+    {
+      "id": "841a4364f7a35227",
+      "type": "text",
+      "x": 1212,
+      "y": 3282,
+      "width": 454,
+      "height": 145,
+      "text": "**Compare two sampling designs**\n\nFor Q4 and Q6, identify which quantities share observations before computing the SE.\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/04_Exercises/Exercise_01/ST447 - Exercise 1.pdf#page=2|Exercise 1 Q4]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/04_Exercises/Exercise_01/ST447 - Exercise 1.pdf#page=3|Exercise 1 Q6]]",
+      "color": "#586C83"
+    },
+    {
+      "id": "f783c6cac9085593",
+      "type": "text",
+      "x": 1794,
+      "y": 3282,
+      "width": 454,
+      "height": 145,
+      "text": "**Change the starting point**\n\nUse a Q–Q plot in one problem and a sample maximum in the other.\n\n[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2022-2023/ST447 - 2022-2023 - Exam.pdf#page=2|2022–23 Q2(a)]] · [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/07_Past_Exams/2024-2025/ST447 - 2024-2025 - Exam.pdf#page=3|2024–25 Q3(a)(ii–iii)]]",
+      "color": "#586C83"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e93c7cfdc5bc9466",
+      "fromNode": "5b9ee2bda58f250a",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "6da02f24394486b8",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "选统计量估目标",
+      "color": "5"
+    },
+    {
+      "id": "50209b22184e4bdd",
+      "fromNode": "6da02f24394486b8",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "505c2334956aecfd",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "在抽样分布下算",
+      "color": "5"
+    },
+    {
+      "id": "08bf2b95a22a6e2a",
+      "fromNode": "505c2334956aecfd",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "21b50bc69dcb728e",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "独立消协方差",
+      "color": "5"
+    },
+    {
+      "id": "8d3e9384f64b8cb0",
+      "fromNode": "5b9ee2bda58f250a",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "07ebabdb45cb5e6c",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "比较样本与假设分布",
+      "color": "#327D87"
+    },
+    {
+      "id": "4c20c9c6a1ce2a12",
+      "fromNode": "6da02f24394486b8",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "010199f8a58456af",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "衡量与真值的距离",
+      "color": "4"
+    },
+    {
+      "id": "8e8d0c2b6754f9f1",
+      "fromNode": "21b50bc69dcb728e",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "7ef89687135b6a11",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "用方差控制尾概率",
+      "color": "4"
+    },
+    {
+      "id": "d6e8cd496394c213",
+      "fromNode": "21b50bc69dcb728e",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "30a4cccb8aa2645d",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "以抽样 SD 标准化",
+      "color": "6"
+    },
+    {
+      "id": "3e13ca8c9ac4700c",
+      "fromNode": "07ebabdb45cb5e6c",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "95a62a0fe0c0ecbf",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "累计比例来自 0/1 计数",
+      "color": "#327D87"
+    },
+    {
+      "id": "13040fd3ef9e5376",
+      "fromNode": "010199f8a58456af",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "d0cb176345ba38d6",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "平方误差趋零 → 尾概率趋零",
+      "color": "4"
+    },
+    {
+      "id": "0fc1f2e35d2d85b1",
+      "fromNode": "95a62a0fe0c0ecbf",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "d0cb176345ba38d6",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "无偏且方差趋零",
+      "color": "4"
+    },
+    {
+      "id": "2d04767e0995aed6",
+      "fromNode": "010199f8a58456af",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "7ef89687135b6a11",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "无偏均值的 MSE",
+      "color": "4"
+    },
+    {
+      "id": "0c9d9ee0bdcc196d",
+      "fromNode": "7ef89687135b6a11",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "2210d0e30623c149",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "用样本矩估未知尺度",
+      "color": "5"
+    },
+    {
+      "id": "09172c89414f9770",
+      "fromNode": "d0cb176345ba38d6",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "2210d0e30623c149",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "一致估计后代入",
+      "color": "5"
+    },
+    {
+      "id": "bd9186a630a75550",
+      "fromNode": "30a4cccb8aa2645d",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "cadfb61d70f1c97f",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "先有真实尺度的极限",
+      "color": "6"
+    },
+    {
+      "id": "0eb31e6b10902dd5",
+      "fromNode": "2210d0e30623c149",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "cadfb61d70f1c97f",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "尺度比趋 1",
+      "color": "5"
+    },
+    {
+      "id": "8b5d373ca3fb1105",
+      "fromNode": "95a62a0fe0c0ecbf",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "f2a01ff36dbb199f",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "事件换成 X ≤ x",
+      "color": "#327D87"
+    },
+    {
+      "id": "0c5efb5ec8b037df",
+      "fromNode": "d0cb176345ba38d6",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "40bbe3bcbb25af38",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "分别算偏差与方差",
+      "color": "4"
+    },
+    {
+      "id": "b77a4770845bacb1",
+      "fromNode": "80cf2fa7e85502ec",
+      "fromSide": "top",
+      "fromEnd": "none",
+      "toNode": "2210d0e30623c149",
+      "toSide": "bottom",
+      "toEnd": "arrow",
+      "label": "样本方差提供代入尺度",
+      "color": "5"
+    },
+    {
+      "id": "8024ae4342c2a0f1",
+      "fromNode": "cadfb61d70f1c97f",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "603c20977759fd55",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "反解中央概率事件",
+      "color": "6"
+    },
+    {
+      "id": "058b47b202be72de",
+      "fromNode": "f2a01ff36dbb199f",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "d4d93a959fc033cc",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "嵌套指标相减",
+      "color": "#327D87"
+    },
+    {
+      "id": "a65fbc00f6e2c76a",
+      "fromNode": "40bbe3bcbb25af38",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "accafccd791b4ca0",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "也可直接求尾概率极限",
+      "color": "4"
+    },
+    {
+      "id": "242af85ca94c011c",
+      "fromNode": "603c20977759fd55",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "112030acd0b3ccaa",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "固定真值，重复抽样",
+      "color": "6"
+    },
+    {
+      "id": "be1acb5443f74654",
+      "fromNode": "112030acd0b3ccaa",
+      "fromSide": "left",
+      "fromEnd": "none",
+      "toNode": "24d8a1e05cb3089d",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "模拟覆盖率",
+      "color": "5"
+    },
+    {
+      "id": "d8052cc579a28413",
+      "fromNode": "d4d93a959fc033cc",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "a2e287f1021faf27",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "一般事件保留组内协方差",
+      "color": "2"
+    },
+    {
+      "id": "47270cc8e8459499",
+      "fromNode": "a2e287f1021faf27",
+      "fromSide": "right",
+      "fromEnd": "none",
+      "toNode": "28443489c8b40044",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "若改为独立抽样",
+      "color": "2"
+    },
+    {
+      "id": "2c6134a6ae7b9420",
+      "fromNode": "24d8a1e05cb3089d",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "1fd83bbc025d891c",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "从一次试验到重复模拟",
+      "color": "5"
+    },
+    {
+      "id": "28bc84622cd6efa3",
+      "fromNode": "112030acd0b3ccaa",
+      "fromSide": "bottom",
+      "fromEnd": "none",
+      "toNode": "475bc315f13b8083",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "问题换成原假设下的证据",
+      "color": "6"
+    }
+  ]
+}
