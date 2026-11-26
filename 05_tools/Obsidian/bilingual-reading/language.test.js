@@ -15,6 +15,24 @@ test('English-first notes pair questions at the same quote depth', () => {
   assert.deepEqual(languages(lines.join('\n\n')), ['en','zh','shared','en','zh','shared','shared']);
 });
 
+test('native headings use their Chinese subtitle as a label and retain the section number', () => {
+  const plan = readingPlan([marked('### 2.3.0 Sample variance'), '样本方差', marked('The variance.'), '方差的解释。'].join('\n\n'));
+  const [heading, subtitle, english, chinese] = plan.blocks;
+  assert.equal(heading.body, '### 2.3.0 Sample variance');
+  assert.equal(heading.alternateTitle, '2.3.0 样本方差');
+  assert.equal(subtitle.headingSubtitle, true);
+  assert.deepEqual([english.lang, chinese.lang], ['en', 'zh']);
+});
+
+test('Chinese-first headings accept italic subtitles and keep rich subtitles in their original roles', () => {
+  const plain = readingPlan(['# 什么是投影', marked('*Projection*')].join('\n\n')).blocks;
+  assert.equal(plain[0].alternateTitle, 'Projection');
+  assert.equal(plain[1].headingSubtitle, true);
+  const rich = readingPlan([marked('### Sample variance'), '关于[[方差]]的定义'].join('\n\n')).blocks;
+  assert.deepEqual(rich.map(block => block.lang), ['en', 'zh']);
+  assert.equal(rich[0].alternateTitle, undefined);
+});
+
 test('Chinese-first notes retain a later untranslated paragraph', () => {
   const note = ['# 什么是投影', marked('*Projection*'), '中文解释。', marked('The explanation.'),
     '旧笔记里的补充。', '## 来源', '- [[资料]]'].join('\n\n');

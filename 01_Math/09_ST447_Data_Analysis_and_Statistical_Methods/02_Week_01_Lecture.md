@@ -2,7 +2,7 @@
 # ST447 Lecture 01 — Introduction to statistical inference
 <!-- bilingual-en:end -->
 
-统计推断导论
+ST447 第一讲 · 统计推断导论
 
 <!-- bilingual-en:start -->
 ## 2.3.0 Sample mean and sample variance
@@ -142,6 +142,26 @@ In the salary example, all 253 observations enter the sum. With the salary colum
 
 来源与核验
 
-- [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=22|Chapter 2, pp. 22–25]] · 样本均值的方差、收敛及样本方差的改写。分母的无偏性推导使用第 22 页的均值方差和第 25 页的中心化恒等式。
-- [Lecture 01, 01:36–01:45](https://echo360.org.uk/lesson/G_612db9fd-ba26-4d63-8c64-ee319adfeb9c_9b271fae-9a76-4028-9e1b-31674347207c_2026-10-02T15:00:00.000_2026-10-02T17:00:00.000/classroom) · 据课堂字幕定位样本均值的收敛、样本方差及分母讨论。
-- [[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=5|Chapter 2, p. 5]] · Jobs 工资样本及 R 输出，数值用原始数据重算。
+[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=22|Chapter 2, pp. 22–25]]
+
+<!-- bilingual-en:start -->
+Sample-mean variance, convergence and the sample-variance identity. The proof for the divisor uses the variance on page 22 and the centring identity on page 25.
+<!-- bilingual-en:end -->
+
+样本均值的方差、收敛及样本方差的改写。分母的无偏性推导使用第 22 页的均值方差和第 25 页的中心化恒等式。
+
+[Lecture 01, 01:36–01:45](https://echo360.org.uk/lesson/G_612db9fd-ba26-4d63-8c64-ee319adfeb9c_9b271fae-9a76-4028-9e1b-31674347207c_2026-10-02T15:00:00.000_2026-10-02T17:00:00.000/classroom)
+
+<!-- bilingual-en:start -->
+The lecture captions locate the discussion of sample-mean convergence, sample variance and its divisor.
+<!-- bilingual-en:end -->
+
+据课堂字幕定位样本均值的收敛、样本方差及分母讨论。
+
+[[01_Math/09_ST447_Data_Analysis_and_Statistical_Methods/2026_Course_Materials/02_Lecture_Notes/ST447 - Chapter 02 - Introduction to Statistical Inference.pdf#page=5|Chapter 2, p. 5]]
+
+<!-- bilingual-en:start -->
+The Jobs salary data and R output. The numerical results were recalculated from the original data.
+<!-- bilingual-en:end -->
+
+Jobs 工资样本及 R 输出，数值用原始数据重算。

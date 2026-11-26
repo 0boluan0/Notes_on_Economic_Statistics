@@ -3,8 +3,30 @@ const { readingPlan, key } = require('./language');
 
 function tag(element, block, path) {
   if (!block.lang) return;
-  element.dataset.brLang = block.lang;
+  element.dataset.brLang = block.headingSubtitle ? 'caption' : block.lang;
   element.dataset.brPair = path + '#' + block.pair;
+  if (!block.hasHeadingSubtitle || !element.matches('h1,h2,h3,h4,h5,h6')) return;
+  element.dataset.brLang = 'heading';
+  if (!block.alternateTitle) return;
+
+  const original = element.ownerDocument.createElement('span');
+  original.dataset.brHeadingOriginal = '';
+  original.dataset.brLang = block.lang;
+  for (const child of [...element.childNodes]) {
+    if (!child.matches?.('.heading-collapse-indicator')) original.append(child);
+  }
+  const translated = element.ownerDocument.createElement('span');
+  translated.textContent = block.alternateTitle;
+  translated.dataset.brHeadingTranslation = block.lang === 'en' ? 'zh' : 'en';
+  element.append(original, translated);
+}
+
+function clearTag(element) {
+  const original = element.querySelector(':scope > [data-br-heading-original]');
+  if (original) original.replaceWith(...original.childNodes);
+  element.querySelector(':scope > [data-br-heading-translation]')?.remove();
+  delete element.dataset.brPair;
+  delete element.dataset.brLang;
 }
 
 function localizeTitle(el) {
@@ -27,10 +49,7 @@ function localizeTitle(el) {
 function decorate(el, ctx, info, plan) {
   const embed = el.closest('.internal-embed');
   for (const node of el.querySelectorAll('[data-br-pair]')) {
-    if (node.closest('.internal-embed') === embed || node.parentElement === el) {
-      delete node.dataset.brPair;
-      delete node.dataset.brLang;
-    }
+    if (node.closest('.internal-embed') === embed || node.parentElement === el) clearTag(node);
   }
   const blocks = [...new Set(plan.byLine.slice(info.lineStart,info.lineEnd + 1).filter(Boolean))];
   for (const title of el.querySelectorAll('.callout-title-inner')) {
@@ -98,7 +117,8 @@ function viewportMark(view) {
 function restoreMark(mark, language) {
   if (!mark || !mark.port.isConnected) return;
   for (const node of mark.scope.querySelectorAll('[data-br-pair]')) {
-    if (node.dataset.brPair !== mark.pair || node.dataset.brLang !== language) continue;
+    if (node.dataset.brPair !== mark.pair ||
+        (node.dataset.brLang !== language && node.dataset.brLang !== 'heading')) continue;
     const rect = node.getBoundingClientRect();
     if (!rect.height) continue;
     mark.port.scrollTop += rect.top - mark.port.getBoundingClientRect().top - mark.offset + rect.height * mark.fraction;
@@ -263,7 +283,9 @@ module.exports = class BilingualReading extends Plugin {
     this.observers.clear();
     for (const [view,button] of this.buttons) {
       button.remove();
-      delete view.previewMode.containerEl.dataset.brReading;
+      const preview = view.previewMode.containerEl;
+      delete preview.dataset.brReading;
+      for (const heading of preview.querySelectorAll('[data-br-lang="heading"]')) clearTag(heading);
     }
     this.buttons.clear();
     this.cache.clear();
