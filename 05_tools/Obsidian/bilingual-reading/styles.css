@@ -1,8 +1,20 @@
 @media screen {
   [data-br-reading="en"] [data-br-lang="zh"],
   [data-br-reading="zh"] [data-br-lang="en"],
-  [data-br-reading] [data-br-lang="separator"] {
+  [data-br-reading] [data-br-lang="separator"],
+  [data-br-reading] [data-br-lang="caption"] {
     display: none !important;
+  }
+}
+
+[data-br-heading-translation] {
+  display: none;
+}
+
+@media screen {
+  [data-br-reading="en"] [data-br-heading-translation="en"],
+  [data-br-reading="zh"] [data-br-heading-translation="zh"] {
+    display: inline;
   }
 }
 

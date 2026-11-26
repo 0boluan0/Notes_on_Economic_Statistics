@@ -118,6 +118,18 @@ function linkPair(english, chinese) {
   const id = english[0].start;
   for (const block of english) Object.assign(block, { lang: 'en', pair: id, peer: chinese.start });
   Object.assign(chinese, { lang: 'zh', pair: id, peer: id });
+  if (english.length !== 1) return;
+  const [heading, subtitle] = english[0].kind === 'heading'
+    ? [english[0], chinese] : [chinese, english[0]];
+  if (heading.kind !== 'heading' || !isCaption(subtitle)) return;
+
+  heading.hasHeadingSubtitle = true;
+  const label = subtitle.body.replace(/^(\*{1,2}|_{1,2})(.+)\1$/, '$2');
+  // A subtitle with inline markup keeps its own rendered text and links.
+  if (/[\\`*_~$[\]<>&]/.test(label)) return;
+  const number = /^#{1,6}\s+(\d+(?:\.\d+)+)\s/.exec(heading.body)?.[1];
+  heading.alternateTitle = number && !label.startsWith(number) ? number + ' ' + label : label;
+  subtitle.headingSubtitle = true;
 }
 
 function readingPlan(source) {
