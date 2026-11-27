@@ -2,9 +2,10 @@
 const han = /\p{Script=Han}/u;
 const marker = /^<!--\s*bilingual-en:(start|end)\s*-->$/;
 const possibleMarker = /^(?:[ \t]*>[ \t]?)*[ \t]*<!--\s*bilingual-en:start\s*-->[ \t]*\r?$/m;
-const displayList = /^(?:\*\*\d+[.)．](?:\*\*)?\s|\d+．|↳\s)/;
+const displayList = /^(?:\*\*\d+(?:[.)．](?:\*\*)?|\uFE0F?\u20E3)\s|\d+[．、]|\d+\.(?=\p{Script=Han})|↳\s)/u;
 const listItem = /^(?:[-*+]|\d+[.)])\s+/gm;
 const linksOnly = /^(?:\[\[[^\]]+\]\]|\[[^\]]+\]\([^)]*\)|[\s·|/,，、：:–—-])+$/;
+const navigationLabel = /(^|[·｜|]\s*)(?:\*\*[^*：:]{1,20}[：:]\*\*|(?:连续阅读|关系图)[：:])\s*/g;
 const assets = new Set(['code', 'math', 'media']);
 const bodyKinds = new Set(['prose', 'list', 'display-list', 'table']);
 
@@ -25,7 +26,7 @@ function shape(body) {
   if (displayList.test(body)) return 'display-list';
   if (/^[-*+]\s|^\d+[.)]\s/.test(body)) return 'list';
   if (/^(?:!\[\[|!\[[^\]]*\]\(|<img\b|<iframe\b)/i.test(body)) return 'media';
-  if (linksOnly.test(body.replace(/^\*\*[^*：:]{1,20}[：:]\*\*\s*/, ''))) return 'navigation';
+  if (linksOnly.test(body.replace(navigationLabel, '$1'))) return 'navigation';
   if (/^(?:-{3,}|\*{3,}|_{3,}|\^[\w-]+|&nbsp;)$/.test(body)) return 'boundary';
   return 'prose';
 }
@@ -255,6 +256,38 @@ function pairUnmarkedTitles({ blocks, groups }) {
   }
 }
 
+function pairBodyOffers(offers) {
+  offers.sort((a, b) => b.score - a.score);
+  const byGroup = new Map(), byChinese = new Map();
+  for (const offer of offers) {
+    const { side, match } = offer;
+    if (!byGroup.has(side.group)) byGroup.set(side.group, []);
+    if (!byChinese.has(match.chinese)) byChinese.set(match.chinese, []);
+    byGroup.get(side.group).push(offer);
+    byChinese.get(match.chinese).push(side.group);
+  }
+  // Resolve a group with a single, immediately adjacent counterpart before applying the
+  // note-wide language order. That choice can disambiguate the next group in the section.
+  const ready = offers.filter(o => byGroup.get(o.side.group).length === 1 && gap(o.side, o.match.chinese) === 1);
+  function accept({ side, match }) {
+    if (!byGroup.has(side.group) || match.chinese.lang) return false;
+    pairBodies(side, match);
+    byGroup.delete(side.group);
+    return true;
+  }
+  for (const offer of ready) {
+    if (!accept(offer)) continue;
+    for (const chinese of offer.side.neighbors) {
+      if (!chinese.lang) continue;
+      for (const group of byChinese.get(chinese) ?? []) {
+        const available = byGroup.get(group)?.filter(o => !o.match.chinese.lang);
+        if (available?.length === 1) ready.push(available[0]);
+      }
+    }
+  }
+  offers.forEach(accept);
+}
+
 function readingPlan(source) {
   if (!source || (!possibleMarker.test(source) && !han.test(source))) return null;
   const plan = scan(source);
@@ -280,13 +313,7 @@ function readingPlan(source) {
       side.group.blocks.some(other => other.pair === b.pair));
     return [{ side, match, score: score(side, match.chinese, preferred) + (sameSideAsTitle ? 12 : 0) }];
   });
-  const matchedGroups = new Set();
-  for (const { side, match } of bodies.sort((a, b) => b.score - a.score)) {
-    if (!matchedGroups.has(side.group) && !match.chinese.lang) {
-      pairBodies(side, match);
-      matchedGroups.add(side.group);
-    }
-  }
+  pairBodyOffers(bodies);
   return groups.length || blocks.some(b => b.lang) ? plan : null;
 }
 
