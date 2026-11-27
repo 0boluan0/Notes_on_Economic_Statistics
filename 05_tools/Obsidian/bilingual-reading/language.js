@@ -1,8 +1,12 @@
-// Match the vault's explicitly marked English passages to neighbouring Chinese text.
-// Unmatched material is shared. A note with incomplete markers stays in its native layout.
+// Match translations by their Markdown structure. Unpaired material stays visible in both modes.
 const han = /\p{Script=Han}/u;
 const marker = /^<!--\s*bilingual-en:(start|end)\s*-->$/;
 const possibleMarker = /^(?:[ \t]*>[ \t]?)*[ \t]*<!--\s*bilingual-en:start\s*-->[ \t]*\r?$/m;
+const displayList = /^(?:\*\*\d+[.)．](?:\*\*)?\s|\d+．|↳\s)/;
+const listItem = /^(?:[-*+]|\d+[.)])\s+/gm;
+const linksOnly = /^(?:\[\[[^\]]+\]\]|\[[^\]]+\]\([^)]*\)|[\s·|/,，、：:–—-])+$/;
+const assets = new Set(['code', 'math', 'media']);
+const bodyKinds = new Set(['prose', 'list', 'display-list', 'table']);
 
 function visibleWords(text) {
   return text.replace(/!?\[\[([^\]]+)\]\]/g, (_, link) => link.split('|').pop())
@@ -18,9 +22,10 @@ function shape(body) {
   if (/^#{1,6}\s/.test(body)) return 'heading';
   if (/^\[![\w-]+\]/.test(body)) return 'callout';
   if (/^\|.*\|\s*$/.test(body)) return 'table';
+  if (displayList.test(body)) return 'display-list';
   if (/^[-*+]\s|^\d+[.)]\s/.test(body)) return 'list';
   if (/^(?:!\[\[|!\[[^\]]*\]\(|<img\b|<iframe\b)/i.test(body)) return 'media';
-  if (/^(?:\[\[[^\]]+\]\]|\[[^\]]+\]\([^)]*\)|[\s·|/,，、：:–—-])+$/.test(body)) return 'navigation';
+  if (linksOnly.test(body.replace(/^\*\*[^*：:]{1,20}[：:]\*\*\s*/, ''))) return 'navigation';
   if (/^(?:-{3,}|\*{3,}|_{3,}|\^[\w-]+|&nbsp;)$/.test(body)) return 'boundary';
   return 'prose';
 }
@@ -93,101 +98,196 @@ function scan(source) {
     }
     if (!body) { current = null; continue; }
     const kind = shape(body);
-    append(i, kind, body, depth, ['prose', 'list', 'table'].includes(kind));
+    append(i, kind, body, depth, bodyKinds.has(kind));
   }
-  if (region || !groups.length) return null;
+  if (region) return null;
   for (const block of blocks) {
-    block.words = visibleWords(block.body);
+    block.words = visibleWords(block.kind === 'list' ? block.body.replace(listItem, '') : block.body);
     block.key = key(block.words);
   }
   return { blocks, groups, byLine };
 }
 
+function emphasis(block) {
+  return /^(\*\*|__|\*|_)(?![*_])(.+?)\1$/.exec(block.body)?.[2];
+}
+
 function isCaption(block) {
   return block.kind === 'prose' && !block.body.includes('\n') &&
-    (/^([*_])(?!\1).+\1$/.test(block.body) ||
+    (emphasis(block) !== undefined ||
       (block.words.length < 170 && !/[。！？.!?]\s*[*_]*$/.test(block.words)));
 }
 
-function compatible(a, b) {
-  if (a.kind === b.kind) return ['heading','prose','list','table'].includes(a.kind);
-  return (a.kind === 'heading' && isCaption(b)) || (b.kind === 'heading' && isCaption(a));
+function parallelKind(block) {
+  return block.kind === 'display-list' ? 'list' : block.kind;
 }
 
 function linkPair(english, chinese) {
   const id = english[0].start;
   for (const block of english) Object.assign(block, { lang: 'en', pair: id, peer: chinese.start });
   Object.assign(chinese, { lang: 'zh', pair: id, peer: id });
-  if (english.length !== 1) return;
-  const [heading, subtitle] = english[0].kind === 'heading'
-    ? [english[0], chinese] : [chinese, english[0]];
-  if (heading.kind !== 'heading' || !isCaption(subtitle)) return;
+}
 
-  heading.hasHeadingSubtitle = true;
-  const label = subtitle.body.replace(/^(\*{1,2}|_{1,2})(.+)\1$/, '$2');
-  // A subtitle with inline markup keeps its own rendered text and links.
-  if (/[\\`*_~$[\]<>&]/.test(label)) return;
+function pairTitles(english, chinese) {
+  linkPair([english], chinese);
+  let [heading, subtitle] = english.kind === 'heading' ? [english, chinese] : [chinese, english];
+  if (subtitle.kind === 'heading') {
+    const level = block => /^#+/.exec(block.body)[0];
+    // The latter of two adjacent headings at the same level owns the section's fold.
+    if (Math.abs(heading.index - subtitle.index) !== 1 || level(heading) !== level(subtitle)) return;
+    if (heading.start < subtitle.start) [heading, subtitle] = [subtitle, heading];
+  }
+  const label = subtitle.kind === 'heading' ? subtitle.body.replace(/^#+\s+|\s+#+\s*$/g, '')
+    : subtitle.body.replace(/^(\*{1,2}|_{1,2})(.+)\1$/, '$2');
   const number = /^#{1,6}\s+(\d+(?:\.\d+)+)\s/.exec(heading.body)?.[1];
-  heading.alternateTitle = number && !label.startsWith(number) ? number + ' ' + label : label;
+  heading.hasHeadingSubtitle = true;
   subtitle.headingSubtitle = true;
+  if (/[\\`*_~$[\]<>&]/.test(label)) {
+    heading.richTitle = subtitle.richTitle = true;
+    heading.headingNumber = number;
+  } else {
+    heading.alternateTitle = number && !label.startsWith(number) ? number + ' ' + label : label;
+  }
+}
+
+function adjacentBlocks(blocks, group, direction) {
+  const edge = direction < 0 ? group.blocks[0] : group.blocks.at(-1);
+  const neighbors = [];
+  for (let i = edge.index + direction; blocks[i]; i += direction) {
+    const block = blocks[i];
+    if (block.region || block.depth !== group.depth || block.kind === 'callout' ||
+        (block.kind === 'boundary' && block.body !== '&nbsp;')) break;
+    neighbors.push(block);
+    if (block.kind === 'media' || block.kind === 'navigation' ||
+        (block.kind === 'heading' && (direction < 0 || neighbors.length > 1))) break;
+  }
+  return neighbors;
+}
+
+function gap({ group, direction }, block) {
+  return direction < 0 ? group.start - block.end : block.start - group.end;
+}
+
+function titleMatch(side) {
+  const { group, neighbors } = side;
+  const chinese = neighbors[0];
+  if (!chinese || !han.test(chinese.words) || gap(side, chinese) > 3) return null;
+  const contents = group.blocks.filter(b => b.depth === group.depth && (b.kind === 'heading' || bodyKinds.has(b.kind)));
+  const english = contents.find(b => b.kind === 'heading');
+  if (english && (chinese.kind === 'heading' || isCaption(chinese))) return { english, chinese };
+  const caption = contents[0];
+  if (chinese.kind === 'heading' && caption && isCaption(caption) &&
+      ((side.direction < 0 && contents.length === 1) || emphasis(caption))) {
+    return { english: caption, chinese };
+  }
+  return null;
+}
+
+function bodyMatch({ group, neighbors }) {
+  const chinese = neighbors.find(b => b.kind === 'heading' || bodyKinds.has(b.kind));
+  const english = group.blocks.filter(b => !b.lang && b.depth === group.depth && bodyKinds.has(b.kind));
+  // Once a heading or caption is matched, the body starts immediately after it.
+  const adjacent = chinese?.lang && (chinese.kind === 'heading' || chinese.headingSubtitle) &&
+      group.blocks.some(b => b.pair === chinese.pair)
+    ? neighbors.slice(neighbors.indexOf(chinese) + 1).find(b => b.kind === 'heading' || bodyKinds.has(b.kind)) : chinese;
+  if (!adjacent || adjacent.lang || !han.test(adjacent.words) ||
+      !english.some(b => parallelKind(b) === parallelKind(adjacent))) return null;
+  return { english, chinese: adjacent };
+}
+
+function preferredDirection(blocks, titles) {
+  const title = blocks.find(b => b.kind === 'heading');
+  if (title?.region) return 1;
+  if (title && han.test(title.words)) return -1;
+  // Some older courses have an English H1 but put Chinese first throughout the body.
+  const vote = titles.reduce((sum, { side, match }) => sum +
+    (match.chinese.kind === 'heading' && emphasis(match.english) ? side.direction : 0), 0);
+  return vote < 0 ? -1 : 1;
+}
+
+function score(side, chinese, preferred) {
+  const acrossAsset = side.neighbors.slice(0, side.neighbors.indexOf(chinese)).some(b => assets.has(b.kind));
+  return (side.direction === preferred ? 5 : 0) - Math.min(gap(side, chinese), 8) - (acrossAsset ? 6 : 0);
+}
+
+function pairBodies(side, { english, chinese }) {
+  const { group, direction, neighbors } = side;
+  const candidates = [];
+  for (const block of neighbors.slice(neighbors.indexOf(chinese))) {
+    if (block.lang || block.kind === 'heading') break;
+    if (!bodyKinds.has(block.kind)) continue;
+    if (!han.test(block.words)) break;
+    candidates.push(block);
+  }
+  const englishKinds = new Set(english.map(parallelKind));
+  const chineseKinds = new Set(candidates.map(parallelKind));
+  const comparable = english.filter(b => chineseKinds.has(parallelKind(b)));
+  const ordered = candidates.filter(b => englishKinds.has(parallelKind(b))).slice(0, comparable.length);
+  if (direction < 0) ordered.reverse();
+  if (ordered.length === comparable.length && comparable.every((b, i) => parallelKind(b) === parallelKind(ordered[i]))) {
+    comparable.forEach((b, i) => linkPair([b], ordered[i]));
+  } else {
+    // Legacy groups sometimes give a single counterpart for several paragraphs.
+    const kind = parallelKind(chinese);
+    linkPair(english.filter(b => parallelKind(b) === kind), chinese);
+  }
+  pairAssets(group, neighbors);
+}
+
+function pairAssets(group, neighbors) {
+  for (const other of neighbors) {
+    if (other.lang || !assets.has(other.kind)) continue;
+    const same = group.blocks.find(b => !b.lang && b.depth === other.depth && b.kind === other.kind && b.body === other.body);
+    if (same) linkPair([same], other);
+  }
+}
+
+function pairUnmarkedTitles({ blocks, groups }) {
+  for (let i = 0; i + 1 < blocks.length; i++) {
+    const a = blocks[i], b = blocks[i + 1];
+    if (a.region || b.region || a.lang || b.lang || a.kind !== 'heading' || !isCaption(b) ||
+        a.depth !== b.depth || b.start - a.end > 2) continue;
+    if (!han.test(a.words) && /[a-z]/i.test(a.words) && han.test(b.words) && (groups.length || emphasis(b))) {
+      pairTitles(a, b);
+    } else if (han.test(a.words) && !han.test(b.words) && /[a-z]/i.test(b.words) && emphasis(b)) {
+      pairTitles(b, a);
+    }
+  }
 }
 
 function readingPlan(source) {
-  if (!source || !possibleMarker.test(source)) return null;
+  if (!source || (!possibleMarker.test(source) && !han.test(source))) return null;
   const plan = scan(source);
   if (!plan) return null;
   const { groups, blocks } = plan;
-  const title = blocks.find(b => b.kind === 'heading');
-  const preferred = title && !title.region && han.test(title.words) ? -1 : 1;
-  const offers = [];
-  for (const group of groups) {
-    if (!group.blocks.length) continue;
-    for (const direction of [-1, 1]) {
-      const edge = direction < 0 ? group.blocks[0] : group.blocks.at(-1);
-      const adjacent = blocks[edge.index + direction];
-      if (!adjacent || adjacent.region || !han.test(adjacent.words) || adjacent.depth !== group.depth) continue;
-      const matches = group.blocks.filter(b => b.depth === adjacent.depth && compatible(b, adjacent));
-      if (!matches.length) continue;
-      const distance = direction < 0 ? group.start - adjacent.end : adjacent.start - group.end;
-      const match = matches.find(b => b.kind === adjacent.kind) || matches[0];
-      const heading = adjacent.kind === 'heading' || match.kind === 'heading';
-      const score = (heading ? 12 : 0) + (direction === preferred ? 4 : 0) - Math.min(distance, 8);
-      offers.push({ group, adjacent, match, score });
+  const sides = groups.filter(g => g.blocks.length).flatMap(group => [-1, 1].map(direction => ({
+    group, direction, neighbors: adjacentBlocks(blocks, group, direction),
+  })));
+  const titles = sides.flatMap(side => {
+    const match = titleMatch(side);
+    return match ? [{ side, match }] : [];
+  });
+  const preferred = preferredDirection(blocks, titles);
+  for (const { match } of titles.sort((a, b) => score(b.side, b.match.chinese, preferred) - score(a.side, a.match.chinese, preferred))) {
+    if (!match.english.lang && !match.chinese.lang) pairTitles(match.english, match.chinese);
+  }
+  pairUnmarkedTitles(plan);
+  const bodies = sides.flatMap(side => {
+    const match = bodyMatch(side);
+    if (!match) return [];
+    // Keep the prose beside a heading/caption when both were written in the same marker.
+    const sameSideAsTitle = side.neighbors.some(b => b.pair !== undefined &&
+      side.group.blocks.some(other => other.pair === b.pair));
+    return [{ side, match, score: score(side, match.chinese, preferred) + (sameSideAsTitle ? 12 : 0) }];
+  });
+  const matchedGroups = new Set();
+  for (const { side, match } of bodies.sort((a, b) => b.score - a.score)) {
+    if (!matchedGroups.has(side.group) && !match.chinese.lang) {
+      pairBodies(side, match);
+      matchedGroups.add(side.group);
     }
   }
-  for (const { group, adjacent, match } of offers.sort((a,b) => b.score - a.score)) {
-    if (match.lang || adjacent.lang) continue;
-    // An English explanation often has several paragraphs and a single Chinese summary.
-    // A table, heading, code sample or equation in the same marker can have its own audience.
-    const english = group.blocks.filter(b => !b.lang && b.depth === adjacent.depth && b.kind === match.kind);
-    const direction = adjacent.start < group.start ? -1 : 1;
-    const edge = direction < 0 ? group.blocks[0] : group.blocks.at(-1);
-    const translated = [];
-    for (let i = edge.index + direction; i >= 0 && i < blocks.length; i += direction) {
-      const other = blocks[i];
-      if (other.region || other.depth !== adjacent.depth || ['heading','callout','boundary'].includes(other.kind)) break;
-      if (!other.lang && other.kind === adjacent.kind && han.test(other.words)) translated.push(other);
-      // A duplicated asset is language-specific. Its only copy is always shared.
-      if (other.lang || !['code','math','media'].includes(other.kind)) continue;
-      const same = group.blocks.find(b => !b.lang && b.kind === other.kind && b.body === other.body);
-      if (same) linkPair([same],other);
-    }
-    if (english.length > 1 && english.length === translated.length) {
-      if (direction < 0) translated.reverse();
-      english.forEach((b,i) => linkPair([b], translated[i]));
-    } else {
-      linkPair(english, adjacent);
-    }
-  }
-  // Some course notes leave the English section heading and its short Chinese subtitle unmarked.
-  for (let i = 0; i + 1 < blocks.length; i++) {
-    const a = blocks[i], b = blocks[i + 1];
-    if (!a.region && !b.region && !a.lang && !b.lang && a.kind === 'heading' && !han.test(a.words) &&
-        /[A-Za-z]/.test(a.words) && isCaption(b) && han.test(b.words) && a.depth === b.depth && b.start - a.end <= 2) {
-      linkPair([a], b);
-    }
-  }
-  return plan;
+  return groups.length || blocks.some(b => b.lang) ? plan : null;
 }
 
 module.exports = { readingPlan, visibleWords, key, possibleMarker };
