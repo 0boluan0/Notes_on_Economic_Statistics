@@ -30,7 +30,8 @@ test('Chinese-first headings accept italic subtitles and keep rich subtitles in 
   assert.equal(plain[1].headingSubtitle, true);
   const rich = readingPlan([marked('### Sample variance'), '关于[[方差]]的定义'].join('\n\n')).blocks;
   assert.deepEqual(rich.map(block => block.lang), ['en', 'zh']);
-  assert.equal(rich[0].alternateTitle, undefined);
+  assert.equal(rich[0].richTitle, true);
+  assert.equal(rich[1].richTitle, true);
 });
 
 test('Chinese-first notes retain a later untranslated paragraph', () => {
@@ -77,4 +78,52 @@ test('legacy math punctuation does not swallow the next translation', () => {
     const source = [equation, marked('An English sentence.'), '这是译文。'].join('\n\n');
     assert.deepEqual(languages(source).slice(-2),['en','zh']);
   }
+});
+
+test('old Chinese-first chapters keep paired prose and bold-numbered lists together', () => {
+  const note = ['# Differentiation', '## 学习目标', marked('*Learning objectives*'),
+    '问题从割线开始。', marked('Start with a secant.'), '前置知识是斜率。', marked('Know how to find a slope.'),
+    '1. 计算割线斜率。\n2. 求极限。', marked('', '&nbsp;', '**1.** Find the secant slope.<br>', '**2.** Take the limit.<br>'),
+    '这里还有一段中文补充。'].join('\n');
+  assert.deepEqual(languages(note), ['shared','zh','en','zh','en','zh','en','zh','shared','en','shared']);
+});
+
+test('a marked section can pair a heading, paragraphs and duplicated equations independently', () => {
+  const note = [marked('## Calculate $x$', '', 'Read the question.', '', '$$x=2$$', '', 'Check the answer.'),
+    '*计算 $x$*', '读题。', '$$x=2$$', '检查答案。'].join('\n\n');
+  const [heading, opening, formula, ending, caption, first, duplicate, last] = readingPlan(note).blocks;
+  assert.equal(heading.peer, caption.start);
+  assert.equal(heading.richTitle, true);
+  assert.equal(opening.peer, first.start);
+  assert.equal(formula.peer, duplicate.start);
+  assert.equal(ending.peer, last.start);
+});
+
+test('a heading can precede a marker containing its subtitle and the body of the section', () => {
+  const note = ['## 为什么成立', marked('*Why it works*', '', 'Begin with the mean.'), '从均值开始。'].join('\n\n');
+  assert.deepEqual(languages(note), ['zh','en','en','zh']);
+  const [heading, , body, chinese] = readingPlan(note).blocks;
+  assert.equal(heading.alternateTitle, 'Why it works');
+  assert.equal(body.peer, chinese.start);
+});
+
+test('adjacent headings of the same level use the fold attached to the section body', () => {
+  const note = [marked('## 2.1 Example'), '## 2.1 例子', marked('Read the example.'), '阅读例子。'].join('\n\n');
+  const [en, zh] = readingPlan(note).blocks;
+  assert.equal(en.headingSubtitle, true);
+  assert.equal(zh.alternateTitle, '2.1 Example');
+  assert.equal(zh.body, '## 2.1 例子');
+});
+
+test('an unmarked italic subtitle can switch an old heading without classifying the rest of the note', () => {
+  const note = '# 资本缓冲\n*Capital buffers*\n\n这里只留下了中文正文。';
+  assert.deepEqual(languages(note), ['zh','en','shared']);
+  assert.equal(readingPlan('# Official exercise\n\n中文解答从这里开始。'), null);
+});
+
+test('greater proximity alone does not switch the order or hide a navigation paragraph', () => {
+  const note = ['# 后验赔率', marked('*Posterior odds*'), '公式的解释。', '',
+    marked('Explanation of the formula.'), '概率的例子。', '', marked('A numerical example.'), '',
+    '**关联：** [[概率]]'].join('\n');
+  assert.deepEqual(languages(note), ['zh','en','zh','en','zh','en','shared']);
 });

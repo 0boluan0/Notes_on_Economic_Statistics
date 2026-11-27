@@ -1,23 +1,32 @@
 const { Plugin, MarkdownView, setTooltip } = require('obsidian');
 const { readingPlan, key } = require('./language');
+const headingSelector = 'h1,h2,h3,h4,h5,h6';
 
 function tag(element, block, path) {
   if (!block.lang) return;
-  element.dataset.brLang = block.headingSubtitle ? 'caption' : block.lang;
+  element.dataset.brLang = block.headingSubtitle && !block.richTitle ? 'caption' : block.lang;
   element.dataset.brPair = path + '#' + block.pair;
-  if (!block.hasHeadingSubtitle || !element.matches('h1,h2,h3,h4,h5,h6')) return;
+  if (block.headingSubtitle && block.richTitle) element.dataset.brRichCaption = block.lang;
+  if (!block.hasHeadingSubtitle || !element.matches(headingSelector)) return;
   element.dataset.brLang = 'heading';
-  if (!block.alternateTitle) return;
+  if (block.richTitle) {
+    element.dataset.brRichHeading = block.lang;
+    if (block.headingNumber) element.dataset.brHeadingNumber = block.headingNumber;
+  } else if (block.alternateTitle) {
+    localizeHeading(element, block.lang, block.alternateTitle);
+  }
+}
 
+function localizeHeading(element, language, label) {
   const original = element.ownerDocument.createElement('span');
   original.dataset.brHeadingOriginal = '';
-  original.dataset.brLang = block.lang;
+  original.dataset.brLang = language;
   for (const child of [...element.childNodes]) {
     if (!child.matches?.('.heading-collapse-indicator')) original.append(child);
   }
   const translated = element.ownerDocument.createElement('span');
-  translated.textContent = block.alternateTitle;
-  translated.dataset.brHeadingTranslation = block.lang === 'en' ? 'zh' : 'en';
+  translated.append(label);
+  translated.dataset.brHeadingTranslation = language === 'en' ? 'zh' : 'en';
   element.append(original, translated);
 }
 
@@ -27,6 +36,37 @@ function clearTag(element) {
   element.querySelector(':scope > [data-br-heading-translation]')?.remove();
   delete element.dataset.brPair;
   delete element.dataset.brLang;
+  delete element.dataset.brRichHeading;
+  delete element.dataset.brRichCaption;
+  delete element.dataset.brHeadingNumber;
+}
+
+function syncRichHeadings(root) {
+  const headings = new Map();
+  for (const heading of root.querySelectorAll('[data-br-rich-heading]')) {
+    const scope = heading.closest('.internal-embed') || root;
+    if (!headings.has(scope)) headings.set(scope, new Map());
+    headings.get(scope).set(heading.dataset.brPair, heading);
+  }
+  for (const caption of root.querySelectorAll('[data-br-rich-caption]')) {
+    const scope = caption.closest('.internal-embed') || root;
+    const heading = headings.get(scope)?.get(caption.dataset.brPair);
+    if (heading && !heading.querySelector(':scope > [data-br-heading-translation]') &&
+        !caption.querySelector('img, iframe, input, audio, video, .internal-embed, .math:not(.is-loaded), [id]')) {
+      // Reuse Obsidian's native inline math, code and links. The heading node and its anchor stay in place.
+      const child = caption.firstElementChild;
+      const contents = caption.childNodes.length === 1 && child?.matches('em, strong') ? child : caption;
+      const label = caption.ownerDocument.createDocumentFragment();
+      const number = heading.dataset.brHeadingNumber;
+      if (number && !contents.textContent.trimStart().startsWith(number)) label.append(number + ' ');
+      for (const node of contents.childNodes) {
+        if (!node.matches?.('.heading-collapse-indicator')) label.append(node.cloneNode(true));
+      }
+      if (label.textContent.trim()) localizeHeading(heading, heading.dataset.brRichHeading, label);
+    }
+    caption.dataset.brLang = heading?.querySelector(':scope > [data-br-heading-translation]')
+      ? 'caption' : caption.dataset.brRichCaption;
+  }
 }
 
 function localizeTitle(el) {
@@ -44,6 +84,17 @@ function localizeTitle(el) {
     el.replaceChildren(span(en,'en'), span(separator,'separator'), span(zh,'zh'));
     return;
   }
+}
+
+function renderedKey(node) {
+  if (node.matches('pre')) return key(node.querySelector('code')?.textContent ?? node.textContent);
+  function textOf(child) {
+    if (child.nodeType === 3) return child.textContent;
+    if (child.matches?.('mjx-container')) return child.querySelector('mjx-math')?.dataset.latex ?? '';
+    if (child.matches?.('.heading-collapse-indicator, svg')) return '';
+    return Array.from(child.childNodes, textOf).join('');
+  }
+  return key(textOf(node));
 }
 
 function decorate(el, ctx, info, plan) {
@@ -67,30 +118,34 @@ function decorate(el, ctx, info, plan) {
   }
   // A complete question with nested answers is often one native Markdown section.
   // Match its rendered blocks to the source, keeping native folding, links and math.
-  const nodes = el.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, table, pre, .math-block');
+  const nodes = el.querySelectorAll('p, ' + headingSelector + ', ul, ol, li, table, pre, .math-block');
   let cursor = 0;
   for (const node of nodes) {
     if (node.closest('.internal-embed') !== embed || node.closest('.callout-title, td, th, [data-br-lang]') ||
-        node.querySelector('.internal-embed, img, ul, ol, .callout')) continue;
-    const kind = node.matches('h1,h2,h3,h4,h5,h6') ? 'heading'
-      : node.matches('table') ? 'table' : node.matches('li') ? 'list'
+        node.querySelector('.internal-embed, img, .callout')) continue;
+    const kind = node.matches(headingSelector) ? 'heading'
+      : node.matches('table') ? 'table' : node.matches('ul,ol,li') ? 'list'
       : node.matches('pre') ? 'code' : node.matches('.math-block') ? 'math' : 'prose';
-    const words = key(node.textContent);
+    const words = renderedKey(node);
     if (!words) continue;
-    const candidates = blocks.filter(b => b.kind === kind);
+    const candidates = blocks.filter(b => b.kind === kind || (kind === 'prose' && b.kind === 'display-list'));
+    if (!candidates.length) continue;
+    const exact = candidates.filter(b => b.key === words);
     // Inline Markdown, especially MathJax, can change the visible string. Match a
     // substantial native text node in that case. Ambiguous matches stay visible.
-    const walker = node.ownerDocument.createTreeWalker(node,4);
     const runs = [];
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!n.parentElement?.closest('mjx-container, .math, svg')) {
-        const run = key(n.textContent);
-        if (run.length >= 5) runs.push(run);
+    if (!exact.length && kind !== 'list') {
+      const walker = node.ownerDocument.createTreeWalker(node,4);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!n.parentElement?.closest('mjx-container, .math, svg')) {
+          const run = key(n.textContent);
+          if (run.length >= 5) runs.push(run);
+        }
       }
     }
-    const exact = candidates.filter(b => b.key === words);
     const matches = exact.length ? exact : candidates.filter(b =>
-      (words.length >= 4 && b.key.includes(words)) || runs.some(r => b.key.includes(r)));
+      ((kind !== 'list' || node.matches('li')) && words.length >= 4 && b.key.includes(words)) ||
+      runs.some(r => b.key.includes(r)));
     const options = matches.filter(b => b.index >= cursor);
     const first = options[0];
     if (!first || (options.length > 1 && !exact.length && options.some(b => b.lang !== first.lang))) continue;
@@ -188,18 +243,17 @@ module.exports = class BilingualReading extends Plugin {
   decorateOpenView(view) {
     if (!view.file) return;
     const plan = this.plan(view.file.path,view.getViewData());
-    if (!plan) return;
     // On plugin enable, Obsidian may recycle already-rendered sections without
     // invoking a newly registered postprocessor. Decorate those original nodes.
     const preview = view.previewMode, renderer = preview.renderer;
-    if (typeof renderer?.getSectionInfo !== 'function') return;
-    for (const el of preview.containerEl.querySelectorAll(':scope > .markdown-preview-view > .markdown-preview-sizer > div')) {
-      if (!el.childElementCount) continue;
-      const prior = this.decorated.get(el);
-      if (prior?.plan === plan && prior.first === el.firstElementChild) continue;
-      const info = renderer.getSectionInfo(el);
-      if (info) this.decorateSection(el,{sourcePath:view.file.path},info,plan);
+    if (plan && typeof renderer?.getSectionInfo === 'function') {
+      for (const el of preview.containerEl.querySelectorAll(':scope > .markdown-preview-view > .markdown-preview-sizer > div')) {
+        if (!el.childElementCount) continue;
+        const info = renderer.getSectionInfo(el);
+        if (info) this.decorateSection(el,{sourcePath:view.file.path},info,plan);
+      }
     }
+    syncRichHeadings(preview.containerEl);
   }
 
   plan(path, text) {
@@ -226,7 +280,8 @@ module.exports = class BilingualReading extends Plugin {
         this.buttons.set(view,button);
         const observer = new MutationObserver(changes => {
           if (changes.some(c => c.addedNodes.length && (c.target.matches?.('.markdown-preview-sizer') ||
-              c.target.parentElement?.matches('.markdown-preview-sizer')))) {
+              c.target.parentElement?.matches('.markdown-preview-sizer') ||
+              c.target.closest?.('[data-br-rich-caption], .markdown-embed')))) {
             this.decorateOpenView(view);
             if (button.hidden) this.updateButton(view);
           }
@@ -285,7 +340,7 @@ module.exports = class BilingualReading extends Plugin {
       button.remove();
       const preview = view.previewMode.containerEl;
       delete preview.dataset.brReading;
-      for (const heading of preview.querySelectorAll('[data-br-lang="heading"]')) clearTag(heading);
+      for (const element of preview.querySelectorAll('[data-br-pair]')) clearTag(element);
     }
     this.buttons.clear();
     this.cache.clear();
