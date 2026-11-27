@@ -127,3 +127,26 @@ test('greater proximity alone does not switch the order or hide a navigation par
     '**关联：** [[概率]]'].join('\n');
   assert.deepEqual(languages(note), ['zh','en','zh','en','zh','en','shared']);
 });
+
+test('an old heading keeps its labelled navigation in both languages', () => {
+  const note = ['# Lecture 22', '连续阅读：[[算法成本]] · 关系图：[[渐近记号]]',
+    marked('Read the first example.'), '阅读第一个例子。'].join('\n\n');
+  assert.deepEqual(languages(note), ['shared','shared','en','zh']);
+});
+
+test('an English-first section in a Chinese-first outline keeps its first counterpart', () => {
+  const note = ['# 总览', marked('*Overview*'), '## 第一个主题', marked('*First topic*'), '',
+    marked('Read the first paragraph.'), '阅读第一段。', '', marked('Read the second paragraph.'),
+    '阅读第二段。', '', marked('Read the third paragraph.'), '阅读第三段。'].join('\n');
+  const blocks = readingPlan(note).blocks;
+  assert.deepEqual(blocks.slice(4).map(b => b.lang), ['en','zh','en','zh','en','zh']);
+  assert.equal(blocks[4].peer, blocks[5].start);
+  assert.equal(blocks[6].peer, blocks[7].start);
+});
+
+test('old numbered paragraphs in different styles retain their counterparts', () => {
+  for (const numbering of ['1、观察现金流', '1．观察现金流', '1.观察现金流', '**1️⃣ 观察现金流**']) {
+    const source = ['# 题解', numbering, marked('**1.** Look at cash flow.<br>')].join('\n\n');
+    assert.deepEqual(languages(source), ['shared','zh','en']);
+  }
+});

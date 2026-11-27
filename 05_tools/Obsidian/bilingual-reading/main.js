@@ -122,7 +122,8 @@ function decorate(el, ctx, info, plan) {
   let cursor = 0;
   for (const node of nodes) {
     if (node.closest('.internal-embed') !== embed || node.closest('.callout-title, td, th, [data-br-lang]') ||
-        node.querySelector('.internal-embed, img, .callout')) continue;
+        node.querySelector('.internal-embed, img, .callout') ||
+        (node.matches('li') && node.querySelector('ul,ol'))) continue;
     const kind = node.matches(headingSelector) ? 'heading'
       : node.matches('table') ? 'table' : node.matches('ul,ol,li') ? 'list'
       : node.matches('pre') ? 'code' : node.matches('.math-block') ? 'math' : 'prose';
