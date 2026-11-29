@@ -75,8 +75,8 @@
       "x": 40,
       "y": 370,
       "width": 400,
-      "height": 180,
-      "text": "## [[大O记号]]\n*Big O*\n\n最终不超过固定正常数倍：只给上界。"
+      "height": 280,
+      "text": "<!-- bilingual-en:start -->\n## [[大O记号|Big O]]\n\nAfter a threshold, one fixed multiple of the reference function gives an upper bound.\n<!-- bilingual-en:end -->\n\n## [[大O记号]]\n\n最终不超过固定正常数倍：只给上界。"
     },
     {
       "id": "a002",
@@ -84,8 +84,8 @@
       "x": 560,
       "y": 370,
       "width": 400,
-      "height": 180,
-      "text": "## [[大Ω记号]]\n*Big Omega*\n\n最终不低于固定正常数倍：只给下界。"
+      "height": 280,
+      "text": "<!-- bilingual-en:start -->\n## [[大Ω记号|Big Omega]]\n\nOne positive multiple gives a lower bound after a threshold.\n<!-- bilingual-en:end -->\n\n## [[大Ω记号]]\n\n最终不低于固定正常数倍：只给下界。"
     },
     {
       "id": "a003",
@@ -93,8 +93,8 @@
       "x": 40,
       "y": 700,
       "width": 400,
-      "height": 180,
-      "text": "## [[大Θ记号]]\n*Big Theta*\n\n固定正常数倍双侧夹住：同阶，不要求比值收敛。"
+      "height": 310,
+      "text": "<!-- bilingual-en:start -->\n## [[大Θ记号|Big Theta]]\n\nAn upper and a lower bound on the same scale give a tight growth order.\n<!-- bilingual-en:end -->\n\n## [[大Θ记号]]\n\n固定正常数倍双侧夹住：同阶，不要求比值收敛。"
     },
     {
       "id": "a006",
@@ -111,8 +111,8 @@
       "x": 40,
       "y": 1090,
       "width": 400,
-      "height": 180,
-      "text": "## [[小o记号]]\n*Little o*\n\n最终正函数的比值趋于 0：小于每个固定正常数倍。"
+      "height": 310,
+      "text": "<!-- bilingual-en:start -->\n## [[小o记号|Little o]]\n\nThe ratio tends to zero. For any chosen positive fraction, it eventually stays below that fraction.\n<!-- bilingual-en:end -->\n\n## [[小o记号]]\n\n最终正函数的比值趋于 0：小于每个固定正常数倍。"
     },
     {
       "id": "a005",
@@ -120,8 +120,8 @@
       "x": 560,
       "y": 1090,
       "width": 400,
-      "height": 180,
-      "text": "## [[小ω记号]]\n*Little omega*\n\n最终正函数的比值趋于无穷：反向关系是小 o。"
+      "height": 310,
+      "text": "<!-- bilingual-en:start -->\n## [[小ω记号|Little omega]]\n\nFor any chosen positive multiplier, the ratio eventually stays above that multiplier.\n<!-- bilingual-en:end -->\n\n## [[小ω记号]]\n\n最终正函数的比值趋于无穷：反向关系是小 o。"
     },
     {
       "id": "g1scope",
@@ -227,7 +227,7 @@
       "type": "text",
       "x": 3060,
       "y": 370,
-      "width": 460,
+      "width": 420,
       "height": 340,
       "text": "<!-- bilingual-en:start -->\n## [[输入规模|Input size]]\n\nName what the size parameter measures: element count, numeric value or encoded bits. Independent dimensions may need separate parameters.\n<!-- bilingual-en:end -->\n\n## [[输入规模]]\n*Input size*\n\n列表长度、数值大小与编码位数不是同一个参数。"
     },
@@ -326,7 +326,7 @@
       "type": "text",
       "x": 1810,
       "y": 2110,
-      "width": 460,
+      "width": 420,
       "height": 320,
       "text": "<!-- bilingual-en:start -->\n## [[减半迭代次数|Integer halving]]\n\nCount updates under the exact stopping rule. Floor-halving a positive integer to zero differs from stopping at one.\n<!-- bilingual-en:end -->\n\n## [[减半迭代次数]]\n*Repeated halving*\n\n从 m=n≥1 开始，每轮 floor(m/2)，到 0 恰需 floor(log₂ n)+1 轮。"
     },
@@ -344,7 +344,7 @@
       "type": "text",
       "x": 1810,
       "y": 2460,
-      "width": 460,
+      "width": 420,
       "height": 350,
       "text": "<!-- bilingual-en:start -->\n## [[切片二分成本|Copying in binary search]]\n\nA search can follow one logarithmic-depth branch while copying a linear total of references. Check the specified implementation and exits.\n<!-- bilingual-en:end -->\n\n## [[切片二分成本]]\n*Slicing changes the cost*\n\n单分支逐层复制半个列表：最坏复制总量 Θ(n)，不是 Θ(log n)。"
     },
@@ -419,7 +419,7 @@
       "fromSide": "bottom",
       "toNode": "a003",
       "toSide": "top",
-      "label": "提供上界"
+      "label": "Upper bound / 提供上界"
     },
     {
       "id": "e02",
@@ -427,7 +427,7 @@
       "fromSide": "bottom",
       "toNode": "a003",
       "toSide": "right",
-      "label": "再有下界"
+      "label": "Lower bound on the same scale / 同尺度下界"
     },
     {
       "id": "e03",
@@ -435,7 +435,7 @@
       "fromSide": "left",
       "toNode": "a003",
       "toSide": "right",
-      "label": "最终为正"
+      "label": "Ratio tends to 1, hence equal order / 比值趋于 1，因而同阶"
     },
     {
       "id": "e04",
@@ -443,7 +443,7 @@
       "fromSide": "right",
       "toNode": "a005",
       "toSide": "left",
-      "label": "交换 f 与 g"
+      "label": "Swap f and g / 交换 f 与 g"
     },
     {
       "id": "e05",

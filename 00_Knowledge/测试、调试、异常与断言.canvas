@@ -335,7 +335,7 @@
       "y": 2970,
       "width": 480,
       "height": 260,
-      "text": "<!-- bilingual-en:start -->\n## [[计时与渐近分析|Timing and growth]]\n\nMeasure the same specified workload repeatedly, then explain its growth using a declared cost model.\n<!-- bilingual-en:end -->\n\n## [[计时与渐近分析]]\n\n实测运行不等于普遍增长界。"
+      "text": "<!-- bilingual-en:start -->\n## [[计时与渐近分析|Timing and growth]]\n\nRepeat measurements at stated input sizes. Explain growth with an explicit cost model.\n<!-- bilingual-en:end -->\n\n## [[计时与渐近分析]]\n\n实测运行不等于普遍增长界。"
     },
     {
       "id": "grade-bridge",
